@@ -2,6 +2,7 @@ import { normalizeEmail, safeJsonArray, validEmail } from '../../shared/http/api
 import { searchLikePattern } from '../../shared/mail/message-search'
 import { pageResult, parsePageRequest } from '../../shared/http/pagination'
 import { cachedMessageCounts, cacheMessageCounts, type MessageCounts } from './message-count-cache'
+import { isMailboxCategory, mailboxAddressIsArchive, mailboxUnexpired } from '../mailboxes/mailbox-availability'
 import type { Env, MessageRow, SessionUser } from '../../app/types'
 
 type SummaryFields = Pick<
@@ -76,6 +77,12 @@ export async function listMessages(
   if (syncVersion === undefined) {
     return Response.json({ error: '邮件同步版本无效。' }, { status: 400 })
   }
+  const mailbox = normalizeEmail(params.get('mailbox') || '')
+  const domain = (params.get('domain') || '').trim().toLowerCase().slice(0, 253)
+  const category = params.get('category')
+  if (category !== null && (!isMailboxCategory(category) || mailbox || domain)) {
+    return Response.json({ error: '邮箱分类筛选条件无效。' }, { status: 400 })
+  }
   const versionStatement = env.DB.prepare(
     'SELECT version FROM mail_state_versions WHERE user_id = ?',
   ).bind(user.id)
@@ -90,9 +97,7 @@ export async function listMessages(
   }
   const folder = params.get('folder') || 'inbox'
   const query = (params.get('q') || '').trim().slice(0, 120)
-  const mailbox = normalizeEmail(params.get('mailbox') || '')
-  const domain = (params.get('domain') || '').trim().toLowerCase().slice(0, 253)
-  const scopeConditions = ['mb.user_id = ?']
+  const scopeConditions = ['mb.user_id = ?', mailboxUnexpired('mb.')]
   const scopeBindings: Array<string | number> = [user.id]
   if (canViewUnassignedMail(user)) {
     scopeConditions.push('(mb.is_hidden = 0 OR mb.address = ?)')
@@ -101,11 +106,16 @@ export async function listMessages(
     scopeConditions.push('mb.is_hidden = 0')
   }
 
-  if (mailbox) {
+  if (category) {
+    scopeConditions.push('mb.category = ? AND mb.archive_of IS NULL AND mb.is_hidden = 0')
+    scopeBindings.push(category)
+  } else if (mailbox) {
     if (!validEmail(mailbox)) {
       return Response.json({ error: '邮箱筛选条件无效。' }, { status: 400 })
     }
-    scopeConditions.push('COALESCE(m.delivered_to, m.mailbox_address) = ?')
+    scopeConditions.push(mailboxAddressIsArchive(mailbox)
+      ? 'm.mailbox_address = ? AND mb.archive_of IS NOT NULL'
+      : 'COALESCE(m.delivered_to, m.mailbox_address) = ? AND mb.archive_of IS NULL')
     scopeBindings.push(mailbox)
   } else if (domain) {
     scopeConditions.push(
@@ -186,7 +196,7 @@ export async function listMessages(
      WHERE ${scopeConditions.join(' AND ')}`,
   ).bind(user.id, ...scopeBindings)
   // 数量不随文件夹、搜索词或页码变化，同一用户和邮箱范围可复用；角色参与隔离。
-  const cacheKey = JSON.stringify([user.id, user.role, mailbox, mailbox ? '' : domain])
+  const cacheKey = JSON.stringify([user.id, user.role, mailbox, mailbox ? '' : domain, category])
   let counts = cachedMessageCounts(env.DB, cacheKey, version)
   let batch = await env.DB.batch<SummaryRow | CountsRow | VersionRow>(counts
     ? [messagesStatement, versionStatement]

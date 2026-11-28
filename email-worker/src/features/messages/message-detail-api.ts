@@ -4,6 +4,7 @@ import { messageSummary } from './message-list-api'
 import { listMessageThread } from './message-thread'
 import { permanentlyDeleteMessage } from './message-storage'
 import { retentionValues } from '../admin/settings/storage-policy'
+import { mailboxUnexpired } from '../mailboxes/mailbox-availability'
 import type { AttachmentRow, Env, MessageRow, SessionUser, StoredBody } from '../../app/types'
 
 async function ownedMessage(
@@ -15,7 +16,7 @@ async function ownedMessage(
     `SELECT m.*
        FROM messages m
        JOIN mailboxes mb ON mb.address = m.mailbox_address
-      WHERE m.id = ? AND mb.user_id = ?`,
+      WHERE m.id = ? AND mb.user_id = ? AND ${mailboxUnexpired('mb.')}`,
   ).bind(messageId, userId).first<MessageRow>()
 }
 
@@ -157,7 +158,7 @@ async function ownedAttachment(
        FROM attachments a
        JOIN messages m ON m.id = a.message_id
        JOIN mailboxes mb ON mb.address = m.mailbox_address
-      WHERE a.id = ? AND a.message_id = ? AND mb.user_id = ?`,
+      WHERE a.id = ? AND a.message_id = ? AND mb.user_id = ? AND ${mailboxUnexpired('mb.')}`,
   ).bind(attachmentId, messageId, userId).first<AttachmentRow>()
 }
 

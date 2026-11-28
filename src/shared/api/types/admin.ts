@@ -213,11 +213,27 @@ export type MailCleanupPreview = {
   messageCount: number; bytes: number; attachmentCount: number; cutoff: number
 }
 
+export type MailboxCategory = 'daily' | 'temporary' | 'automation'
+
 export interface MailboxAddress {
   address: string
   domain: string
   isPrimary: boolean
   isActive: boolean
+  category?: MailboxCategory
+  expiresAt?: number | null
+  archiveOf?: string
+  sortOrder?: number
+}
+
+export interface MailboxTransfer {
+  id: string
+  address: string
+  direction: 'incoming' | 'outgoing'
+  includeHistory: boolean
+  status: 'pending' | 'accepted' | 'declined' | 'cancelled' | 'expired'
+  createdAt: number
+  expiresAt: number
 }
 
 export interface ManagedDomain {

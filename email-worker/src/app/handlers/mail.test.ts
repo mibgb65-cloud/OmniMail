@@ -49,6 +49,7 @@ describe('mail helpers', () => {
       address: '__unassigned__@omnimail.invalid',
       userId: 'owner-1',
       deliveredTo: 'unknown@example.com',
+      generation: '',
     })
     const ownerLookup = statements.find(({ sql }) => sql.includes('FROM users u'))
     const mailboxLookup = statements.find(({ sql }) => sql.includes('FROM mailboxes mb'))

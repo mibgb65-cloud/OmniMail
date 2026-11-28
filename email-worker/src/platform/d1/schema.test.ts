@@ -85,7 +85,9 @@ function database(options: {
   }
 }
 
-const FINAL_MIGRATIONS = [
+const MAILBOX_CATEGORY_MIGRATION = '0042_mailbox_categories.sql'
+const LIFECYCLE_MIGRATION = '0043_mailbox_lifecycle.sql'
+const MIGRATIONS_THROUGH_NOTIFICATIONS = [
   '0015_message_translations.sql',
   '0016_translation_permissions.sql',
   '0017_multiple_drafts.sql',
@@ -109,6 +111,7 @@ const FINAL_MIGRATIONS = [
   '0036_message_read_optimization.sql',
   '0037_mail_notification_versions.sql',
 ]
+const FINAL_MIGRATIONS = [...MIGRATIONS_THROUGH_NOTIFICATIONS, MAILBOX_CATEGORY_MIGRATION, LIFECYCLE_MIGRATION]
 
 describe('D1 migration check', () => {
   it('uses the latest migration as the fast path once per binding', async () => {
@@ -120,24 +123,34 @@ describe('D1 migration check', () => {
     const checkedMigrations = fixture.prepare.mock.results
       .map(({ value }) => (value as MockStatement).bindings[0])
       .filter(Boolean)
-    expect(checkedMigrations).toEqual(['0037_mail_notification_versions.sql'])
+    expect(checkedMigrations).toEqual([LIFECYCLE_MIGRATION])
   })
 
-  it('applies notification versions 0037 to an existing 0036 installation', async () => {
+  it('adds expiry and transfer support to an existing category installation', async () => {
     const fixture = database({ applied: FINAL_MIGRATIONS.slice(0, -1) })
 
     await ensureSchema(fixture.db)
 
     expect(fixture.batch).toHaveBeenCalledOnce()
-    expect(fixture.applied.has('0037_mail_notification_versions.sql')).toBe(true)
+    expect(fixture.applied.has(LIFECYCLE_MIGRATION)).toBe(true)
   })
 
-  it('recovers from 0035 through read optimization and notification versions', async () => {
-    const fixture = database({ applied: FINAL_MIGRATIONS.slice(0, -2) })
+  it('applies notification versions 0037 and categories to an existing 0036 installation', async () => {
+    const fixture = database({ applied: MIGRATIONS_THROUGH_NOTIFICATIONS.slice(0, -1) })
 
     await ensureSchema(fixture.db)
 
-    expect(fixture.batch).toHaveBeenCalledTimes(2)
+    expect(fixture.batch).toHaveBeenCalledTimes(3)
+    expect(fixture.applied.has('0037_mail_notification_versions.sql')).toBe(true)
+    expect(fixture.applied.has(MAILBOX_CATEGORY_MIGRATION)).toBe(true)
+  })
+
+  it('recovers from 0035 through read optimization and notification versions', async () => {
+    const fixture = database({ applied: MIGRATIONS_THROUGH_NOTIFICATIONS.slice(0, -2) })
+
+    await ensureSchema(fixture.db)
+
+    expect(fixture.batch).toHaveBeenCalledTimes(4)
     expect(fixture.applied.has('0032_netease_mail.sql')).toBe(false)
     expect(fixture.applied.has('0033_naver_mail_imap.sql')).toBe(true)
     expect(fixture.applied.has('0034_yandex_mail_imap.sql')).toBe(true)
@@ -146,12 +159,12 @@ describe('D1 migration check', () => {
 
   it('applies current migrations when a test database already recorded NetEase 0032', async () => {
     const fixture = database({
-      applied: [...FINAL_MIGRATIONS.slice(0, -2), '0032_netease_mail.sql'],
+      applied: [...MIGRATIONS_THROUGH_NOTIFICATIONS.slice(0, -2), '0032_netease_mail.sql'],
     })
 
     await ensureSchema(fixture.db)
 
-    expect(fixture.batch).toHaveBeenCalledTimes(2)
+    expect(fixture.batch).toHaveBeenCalledTimes(4)
     expect(fixture.applied.has('0032_netease_mail.sql')).toBe(true)
     expect(fixture.applied.has('0033_naver_mail_imap.sql')).toBe(true)
     expect(fixture.applied.has('0034_yandex_mail_imap.sql')).toBe(true)
@@ -159,10 +172,10 @@ describe('D1 migration check', () => {
   })
 
   it.each([
-    ['2026-07-29-p5-outbound-rate-limit-admin', 14, 23],
-    ['2026-08-01-p2-translation-permissions', 16, 21],
-    ['2026-08-03-p3-multiple-drafts', 17, 20],
-  ])('recovers legacy schema %s through migration 0037', async (
+    ['2026-07-29-p5-outbound-rate-limit-admin', 14, 25],
+    ['2026-08-01-p2-translation-permissions', 16, 23],
+    ['2026-08-03-p3-multiple-drafts', 17, 22],
+  ])('recovers legacy schema %s through migration 0043', async (
     legacyVersion,
     baseline,
     batchCount,
@@ -172,7 +185,7 @@ describe('D1 migration check', () => {
 
     expect(fixture.batch).toHaveBeenCalledTimes(batchCount)
     expect(fixture.batches[0]).toHaveLength(baseline + 1)
-    expect(fixture.applied.size).toBe(36)
+    expect(fixture.applied.size).toBe(38)
     expect(fixture.applied.has('0020_device_token_scopes.sql')).toBe(true)
     expect(fixture.applied.has('0021_icloud_accounts.sql')).toBe(true)
     expect(fixture.applied.has('0022_consistency_guards.sql')).toBe(true)
@@ -222,7 +235,7 @@ describe('D1 migration check', () => {
 
     await ensureSchema(fixture.db)
 
-    expect(fixture.applied.size).toBe(36)
+    expect(fixture.applied.size).toBe(38)
     expect(fixture.batches[0]).toHaveLength(18)
   })
 
@@ -240,7 +253,7 @@ describe('D1 migration check', () => {
 
   it('records an existing scopes column before applying the iCloud migration', async () => {
     const fixture = database({
-      applied: FINAL_MIGRATIONS.slice(0, -2),
+      applied: MIGRATIONS_THROUGH_NOTIFICATIONS.slice(0, -2),
       scopesPresent: true,
     })
 
@@ -251,13 +264,13 @@ describe('D1 migration check', () => {
     expect(fixture.prepare).not.toHaveBeenCalledWith(
       "ALTER TABLE device_sessions ADD COLUMN scopes TEXT NOT NULL DEFAULT '*'",
     )
-    expect(fixture.batch).toHaveBeenCalledTimes(2)
+    expect(fixture.batch).toHaveBeenCalledTimes(4)
   })
 
   it('accepts a concurrent migration completed by another isolate', async () => {
     const fixture = database({
       applied: FINAL_MIGRATIONS.slice(0, -1),
-      concurrentMigration: '0037_mail_notification_versions.sql',
+      concurrentMigration: LIFECYCLE_MIGRATION,
     })
 
     await expect(ensureSchema(fixture.db)).resolves.toBeUndefined()
@@ -270,7 +283,7 @@ describe('D1 migration check', () => {
       failBatchOnce: true,
     })
 
-    await expect(ensureSchema(fixture.db)).rejects.toThrow('0037_mail_notification_versions.sql')
+    await expect(ensureSchema(fixture.db)).rejects.toThrow(LIFECYCLE_MIGRATION)
     await expect(ensureSchema(fixture.db)).resolves.toBeUndefined()
     expect(fixture.batch).toHaveBeenCalledTimes(2)
   })

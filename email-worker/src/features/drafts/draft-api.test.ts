@@ -227,6 +227,6 @@ describe('mail draft validation', () => {
       temporary: 3,
     })
 
-    expect(deleteBatchSizes).toEqual([100, 100, 5])
+    expect(deleteBatchSizes).toEqual([50, 50, 50, 50, 5])
   })
 })

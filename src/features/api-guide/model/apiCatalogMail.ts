@@ -10,21 +10,21 @@ export const mailboxEndpoints: ApiEndpoint[] = [
   {
     method: 'GET', path: '/api/mailboxes', group: 'mailboxes', auth: 'authenticated',
     title: l('列出当前用户邮箱', 'List current-user mailboxes'),
-    description: l('返回当前用户可见的邮箱地址、主邮箱和启用状态。', 'Return visible mailbox addresses, the primary mailbox, and active state.'),
+    description: l('返回当前用户可见的邮箱地址、主邮箱、启用状态和分类。', 'Return visible mailbox addresses, the primary mailbox, active state, and category.'),
     request: 'No parameters', response: '200 · { mailboxes }',
   },
   {
     method: 'POST', path: '/api/mailboxes', group: 'mailboxes', auth: 'authenticated',
     title: l('创建邮箱地址', 'Create a mailbox address'),
-    description: l('在启用域名下创建地址；受角色权限、邮箱上限和地址规则限制。', 'Create an address on an active domain, subject to role, quota, and address rules.'),
-    request: 'JSON · address', response: '200/201 · { mailbox }',
+    description: l('在启用域名下创建地址。新邮箱默认归入日常使用。临时分类仅在显式提供有效期时自动过期。', 'Create an address on an active domain. New mailboxes default to Everyday. Temporary mailboxes expire only when a lifetime is explicitly provided.'),
+    request: 'JSON · address, category? (daily, temporary, automation), expiresInDays? (1–30; temporary only)', response: '200/201 · { mailbox }',
     exampleBody: { address: 'owner@example.com' },
   },
   {
     method: 'PATCH', path: '/api/mailboxes/:address', group: 'mailboxes', auth: 'authenticated',
-    title: l('启停邮箱或设为主邮箱', 'Enable, disable, or make a mailbox primary'),
-    description: l('更新拥有的邮箱地址；停用或设主地址时会执行安全约束。', 'Update an owned mailbox while enforcing disable and primary-address safeguards.'),
-    request: 'Path · address; JSON · isActive? or isPrimary?', response: '200 · { mailbox }',
+    title: l('更新邮箱状态、主邮箱或分类', 'Update mailbox status, primary flag, or category'),
+    description: l('每次更新一个属性。主邮箱只能归入日常；临时邮箱可设置 1–30 天有效期或用 null 取消，改出临时分类也会清除有效期。', 'Update one property. The primary mailbox must be Everyday. Temporary mailboxes can expire in 1–30 days; use null or leave the Temporary category to clear expiry.'),
+    request: 'Path · address; JSON · exactly one of isActive, isPrimary=true, category, expiresInDays', response: '200 · { mailbox }',
     exampleBody: { isPrimary: true },
   },
   {
@@ -32,6 +32,33 @@ export const mailboxEndpoints: ApiEndpoint[] = [
     title: l('删除非主邮箱', 'Delete a non-primary mailbox'),
     description: l('立即隐藏非主邮箱，并启动邮件、草稿和附件的异步清理。', 'Hide a non-primary mailbox immediately and start asynchronous mail, draft, and attachment cleanup.'),
     request: 'Path · address', response: '202 · { ok: true }',
+  },
+  {
+    method: 'POST', path: '/api/mailboxes/organize', group: 'mailboxes', auth: 'authenticated',
+    title: l('批量分类或排序', 'Bulk categorize or reorder mailboxes'),
+    description: l('批量分类最多 100 个地址。排序提交一个分类内完整的非主邮箱列表，最多 500 个。所有地址必须属于当前账户。', 'Categorize up to 100 addresses. Reorder a complete category of up to 500 non-primary mailboxes. Every mailbox must be owned by the current account.'),
+    request: 'JSON · action (categorize|reorder), category, addresses[]', response: '200 · { ok: true }',
+    exampleBody: { action: 'categorize', category: 'automation', addresses: ['first@example.com', 'second@example.com'] },
+  },
+  {
+    method: 'GET', path: '/api/mailbox-transfers', group: 'mailboxes', auth: 'cookie',
+    title: l('查看邮箱转移请求', 'List mailbox transfer requests'),
+    description: l('仅返回当前账户参与的收发请求及其接收编号，不返回邮件内容。', 'Return incoming and outgoing requests for this account and its own transfer ID, without any message content.'),
+    request: 'No parameters', response: '200 · { userId, transfers }',
+  },
+  {
+    method: 'POST', path: '/api/mailbox-transfers', group: 'mailboxes', auth: 'cookie',
+    title: l('发起邮箱转移', 'Request a mailbox transfer'),
+    description: l('仅转移非主邮箱。接收方须在 3 天内明确接受；草稿始终由原账户保留。', 'Transfer a non-primary mailbox only. The recipient must explicitly accept within three days. Drafts stay with the original owner.'),
+    request: 'JSON · address, recipientId (UUID), includeHistory (boolean)', response: '201 · { id }',
+    exampleBody: { address: 'alias@example.com', recipientId: '00000000-0000-4000-8000-000000000001', includeHistory: false },
+  },
+  {
+    method: 'PATCH', path: '/api/mailbox-transfers/:id', group: 'mailboxes', auth: 'cookie',
+    title: l('接受、拒绝或撤回转移', 'Accept, decline, or cancel a transfer'),
+    description: l('接收方可接受或拒绝，发起方可撤回。接受时重新校验归属、域名、配额和正在处理的邮件。', 'The recipient can accept or decline; the sender can cancel. Acceptance rechecks ownership, domain, quotas, and in-progress mail.'),
+    request: 'Path · id (UUID); JSON · action (accept|decline|cancel)', response: '200 · { ok: true }',
+    exampleBody: { action: 'accept' },
   },
 ]
 
@@ -47,8 +74,8 @@ export const messageEndpoints: ApiEndpoint[] = [
   {
     method: 'GET', path: '/api/messages', group: 'messages', auth: 'authenticated',
     title: l('查询邮件列表', 'Query messages'),
-    description: l('按文件夹、搜索词、邮箱或域名筛选，并使用不透明游标分页。', 'Filter by folder, query, mailbox, or domain and paginate with an opaque cursor.'),
-    request: 'Query · folder, q?, mailbox?, domain?, limit=1..100?, cursor?, version?',
+    description: l('按文件夹、搜索词、邮箱、域名或分类筛选，并使用不透明游标分页。分类不能与邮箱或域名同时使用。', 'Filter by folder, query, mailbox, domain, or category and paginate with an opaque cursor. Category cannot be combined with mailbox or domain.'),
+    request: 'Query · folder, q?, mailbox?, domain?, category? (daily|temporary|automation), limit=1..100?, cursor?, version?',
     response: '200 · { messages, counts, page, version, unchanged }',
     examplePath: '/api/messages?folder=inbox&limit=30',
     notes: [l('翻页期间必须保持筛选参数不变；cursor 不能解析或修改。', 'Keep filters unchanged while paging; do not parse or modify cursor.')],

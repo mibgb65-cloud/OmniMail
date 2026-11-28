@@ -1,0 +1,82 @@
+.mailbox-address-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  gap: 8px;
+  align-items: center;
+  padding-block: 4px;
+}
+
+.mailbox-address-filters label {
+  min-width: 0;
+}
+
+.mailbox-address-filters input,
+.mailbox-category-select {
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.mailbox-address-filters input {
+  width: 100%;
+}
+
+.mailbox-category-select:focus-visible,
+.mailbox-address-filters input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.mailbox-category-note {
+  margin: 0;
+  color: var(--text-secondary);
+  line-height: 1.4;
+  font-size: 12px;
+}
+
+.mailbox-category-create {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+}
+
+.mailbox-category-domain {
+  margin: 0;
+  padding: 8px 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.managed-mailbox__actions:has(.mailbox-category-select) { flex-wrap: wrap; }
+.managed-mailbox__actions .mailbox-category-select { flex: 0 1 auto; }
+.mailbox-lifecycle-section { display: grid; gap: 8px; padding: 8px 0; }
+.mailbox-lifecycle-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mailbox-expiry-controls { grid-column: 1 / -1; display: grid; gap: 6px; }
+.mailbox-expiry-controls input, .mailbox-expiry-days { width: 64px; }
+.mailbox-check { display: inline-flex; align-items: center; gap: 6px; }
+.mailbox-transfer-form { display: grid; gap: 8px; }
+.mailbox-transfer-form label:not(.mailbox-check) { display: grid; gap: 4px; }
+.mailbox-transfer-form input:not([type="checkbox"]), .mailbox-transfer-form select, .mailbox-transfer-code input {
+  min-height: 36px;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+.mailbox-transfer-code { flex: 1 1 220px; }
+.mailbox-drag-handle { display: inline-flex; cursor: grab; padding: 8px 4px; }

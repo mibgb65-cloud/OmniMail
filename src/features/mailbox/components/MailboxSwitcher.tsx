@@ -22,12 +22,16 @@ import {
   api,
   type ManagedDomain,
   type MailboxAddress,
+  type MailboxCategory,
   type MailboxScope,
 } from '../../../shared/api'
 import { t } from '../../../shared/i18n'
 import { MailboxAddressOption } from './MailboxAddressOption'
 import { MailboxDomainSelect } from './MailboxDomainSelect'
 import { ManagedMailboxList } from './ManagedMailboxList'
+import { MailboxAddressFilters, MailboxCategorySelect } from './MailboxCategoryControls'
+import { MailboxTransferPanel } from './MailboxTransferPanel'
+import { filterMailboxes, mailboxCategory, mailboxCategoryLabels, type MailboxCategoryFilter } from '../model/mailboxCategories'
 
 const SWITCHER_EXIT_MS = 190
 
@@ -63,8 +67,14 @@ export function MailboxSwitcher({
   const [open, setOpen] = useState(false)
   const [panelVisible, setPanelVisible] = useState(false)
   const [managing, setManaging] = useState(false)
+  const [showTransfers, setShowTransfers] = useState(false)
   const [localPart, setLocalPart] = useState('')
   const [domainName, setDomainName] = useState('')
+  const [newCategory, setNewCategory] = useState<MailboxCategory>('daily')
+  const [autoExpire, setAutoExpire] = useState(false)
+  const [expiryDays, setExpiryDays] = useState('3')
+  const [categoryChoice, setCategoryChoice] = useState<MailboxCategoryFilter | null>(null)
+  const [query, setQuery] = useState('')
   const [busyAddress, setBusyAddress] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -78,20 +88,40 @@ export function MailboxSwitcher({
     () => mailboxes.filter((mailbox) => mailbox.isActive),
     [mailboxes],
   )
+  const archiveMailboxes = useMemo(() => mailboxes.filter((mailbox) => mailbox.archiveOf), [mailboxes])
+  const autoExpiryEnabled = newCategory === 'temporary' && autoExpire
+  const expiry = Number(expiryDays)
+  const validExpiry = !autoExpiryEnabled || (Number.isInteger(expiry) && expiry >= 1 && expiry <= 30)
   const enabledDomains = useMemo(
     () => domains.filter((domain) => domain.isActive),
     [domains],
   )
+  const hasCategorizedMailboxes = activeMailboxes.some((mailbox) => mailboxCategory(mailbox) !== 'daily')
+  const categoryFilter = categoryChoice ?? (!managing && scope.type === 'category' ? scope.value
+    : !managing && hasCategorizedMailboxes ? 'daily' : 'all')
+  const visibleMailboxes = useMemo(
+    () => filterMailboxes(managing ? mailboxes : activeMailboxes, categoryFilter, query),
+    [activeMailboxes, categoryFilter, mailboxes, managing, query],
+  )
+  const filtering = categoryFilter !== 'all' || Boolean(query.trim())
+  const hasPrimary = mailboxes.some((mailbox) => mailbox.isPrimary)
   const groups = useMemo(() => {
     const grouped = new Map<string, MailboxAddress[]>()
-    for (const mailbox of activeMailboxes) {
+    for (const mailbox of visibleMailboxes) {
       const entries = grouped.get(mailbox.domain) || []
       entries.push(mailbox)
       grouped.set(mailbox.domain, entries)
     }
     return [...grouped.entries()].sort(([left], [right]) => left.localeCompare(right))
-  }, [activeMailboxes])
-  const scopeLabel = scope.type === 'all' ? t('所有邮箱') : scope.value
+  }, [visibleMailboxes])
+  const filters = <MailboxAddressFilters category={categoryFilter} query={query}
+    onCategory={setCategoryChoice} onQuery={setQuery} />
+  const noMatches = filtering && !visibleMailboxes.length
+    ? <p className="mailbox-manager-note" role="status">{t('没有匹配的邮箱地址。')}</p>
+    : null
+  const archiveScope = scope.type === 'mailbox' ? archiveMailboxes.find((mailbox) => mailbox.address === scope.value) : undefined
+  const scopeLabel = archiveScope?.archiveOf ? t('地址归档：{address}', { address: archiveScope.archiveOf })
+    : scope.type === 'all' ? t('所有邮箱') : scope.type === 'category' ? t(mailboxCategoryLabels[scope.value]) : scope.value
   const showOnboarding = useEffectEvent(show)
 
   useEffect(() => {
@@ -113,7 +143,7 @@ export function MailboxSwitcher({
       if (event.key === 'Escape') close()
       if (event.key !== 'Tab' || !panelRef.current) return
       const focusable = [...panelRef.current.querySelectorAll<HTMLElement>(
-        'button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])',
+        'button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])',
       )]
       if (!focusable.length) return
       const first = focusable[0]
@@ -163,6 +193,12 @@ export function MailboxSwitcher({
     closeTimerRef.current = window.setTimeout(() => {
       setOpen(false)
       setManaging(false)
+      setShowTransfers(false)
+      setNewCategory('daily')
+      setAutoExpire(false)
+      setExpiryDays('3')
+      setQuery('')
+      setCategoryChoice(null)
       setError('')
       setNotice('')
       closeTimerRef.current = null
@@ -188,13 +224,14 @@ export function MailboxSwitcher({
   async function add(event: FormEvent) {
     event.preventDefault()
     const nextLocalPart = localPart.trim().toLowerCase()
-    if (!nextLocalPart || !domainName) return
+    if (!nextLocalPart || !domainName || !validExpiry) return
     const nextAddress = `${nextLocalPart}@${domainName}`
     setBusyAddress(nextAddress)
     setError('')
     setNotice('')
     try {
-      const result = await api.addMailbox(nextAddress)
+      const category = hasPrimary ? newCategory : undefined
+      const result = await api.addMailbox(nextAddress, category, autoExpiryEnabled && category === 'temporary' ? expiry : undefined)
       await onMailboxesChanged()
       setLocalPart('')
       setNotice(t('邮箱地址已启用'))
@@ -241,12 +278,13 @@ export function MailboxSwitcher({
             tabIndex={-1}
           >
             <header className="switcher-header">
-              {managing && (
+              {(managing || showTransfers) && (
                 <button
                   className="icon-button icon-button--small"
                   type="button"
                   onClick={() => {
                     setManaging(false)
+                    setShowTransfers(false)
                     setError('')
                     setNotice('')
                   }}
@@ -258,7 +296,7 @@ export function MailboxSwitcher({
               <div>
                 <small>{managing ? 'SETTINGS' : 'MAILBOX SCOPE'}</small>
                 <h2 id="mailbox-switcher-title">
-                  {t(managing ? '管理邮箱地址' : '选择查看范围')}
+                  {t(showTransfers ? '邮箱转移' : managing ? '管理邮箱地址' : '选择查看范围')}
                 </h2>
               </div>
               <button
@@ -271,9 +309,26 @@ export function MailboxSwitcher({
               </button>
             </header>
 
-            {managing ? (
+            {showTransfers ? <div className="mailbox-manager">
+              <MailboxTransferPanel mailboxes={canManage ? mailboxes : []} onChanged={onMailboxesChanged} />
+            </div> : managing ? (
               <div className="mailbox-manager">
                 <form className="mailbox-add-form" onSubmit={add}>
+                  {hasPrimary && <fieldset className="mailbox-category-create">
+                    <legend className="sr-only">{t('新邮箱分类')}</legend>
+                    <MailboxCategorySelect label={t('新邮箱分类')} value={newCategory}
+                      onChange={setNewCategory} disabled={Boolean(busyAddress)} />
+                    {newCategory === 'temporary' && <>
+                      <label className="mailbox-check"><input type="checkbox" checked={autoExpire}
+                        disabled={Boolean(busyAddress)} onChange={(event) => setAutoExpire(event.target.checked)} />
+                        {t('到期后自动删除')}</label>
+                      {autoExpire ? <>
+                        <input className="mailbox-expiry-days" type="number" min={1} max={30} value={expiryDays}
+                          aria-label={t('新邮箱有效期（天）')} onChange={(event) => setExpiryDays(event.target.value)} required />
+                        <p className="mailbox-category-note">{t('到期后停止收发，并永久清理邮件、草稿和附件。')}</p>
+                      </> : <p className="mailbox-category-note">{t('临时分类的邮箱不会自动删除。')}</p>}
+                    </>}
+                  </fieldset>}
                   <label htmlFor="new-mailbox-local-part">{t('新增邮箱地址')}</label>
                   <div>
                     <AtSign size={16} />
@@ -296,7 +351,7 @@ export function MailboxSwitcher({
                     <button
                       className="button button--primary button--small"
                       type="submit"
-                      disabled={Boolean(busyAddress) || !localPart.trim() || !domainName}
+                      disabled={Boolean(busyAddress) || !localPart.trim() || !domainName || !validExpiry}
                     >
                       {busyAddress === `${localPart.trim().toLowerCase()}@${domainName}`
                         ? <LoaderCircle className="spin" size={15} />
@@ -311,12 +366,16 @@ export function MailboxSwitcher({
                     : '系统尚未启用可创建邮箱的域名，请联系管理员。')}
                 </p>
 
+                {filters}
+                {noMatches}
                 <ManagedMailboxList
-                  mailboxes={mailboxes}
+                  mailboxes={visibleMailboxes}
                   scope={scope}
+                  orderCategory={query.trim() ? 'all' : categoryFilter}
                   disabled={Boolean(busyAddress)}
                   onMailboxesChanged={onMailboxesChanged}
                   onScopeChange={onScopeChange}
+                  onOpenArchive={(address) => select({ type: 'mailbox', value: address })}
                   onError={setError}
                   onNotice={setNotice}
                 />
@@ -337,9 +396,26 @@ export function MailboxSwitcher({
                   {scopeMatches(scope, 'all') && <Check size={16} />}
                 </button>
 
+                {filters}
+                {noMatches}
+                {categoryFilter !== 'all' && !query.trim() && <button type="button"
+                  className={scopeMatches(scope, 'category', categoryFilter) ? 'is-selected' : ''}
+                  aria-pressed={scopeMatches(scope, 'category', categoryFilter)}
+                  onClick={() => select({ type: 'category', value: categoryFilter })}>
+                  <span className="scope-icon"><Inbox size={17} /></span>
+                  <span><strong>{t('查看分类邮件：{category}', { category: t(mailboxCategoryLabels[categoryFilter]) })}</strong></span>
+                </button>}
+                {categoryFilter === 'all' && archiveMailboxes.filter((mailbox) =>
+                  mailbox.archiveOf?.includes(query.trim().toLowerCase())).map((mailbox) => (
+                  <button key={mailbox.address} type="button" aria-pressed={scopeMatches(scope, 'mailbox', mailbox.address)}
+                    onClick={() => select({ type: 'mailbox', value: mailbox.address })}>
+                    <span className="scope-icon"><Inbox size={17} /></span>
+                    <span><strong>{mailbox.archiveOf}</strong><small>{t('地址归档 · 不收发邮件')}</small></span>
+                  </button>
+                ))}
                 {groups.map(([domain, addresses]) => (
                   <section className="mailbox-domain-group" key={domain}>
-                    <button
+                    {filtering ? <h3 className="mailbox-category-domain">{domain}</h3> : <button
                       className={scopeMatches(scope, 'domain', domain) ? 'is-selected' : ''}
                       type="button"
                       aria-pressed={scopeMatches(scope, 'domain', domain)}
@@ -351,7 +427,7 @@ export function MailboxSwitcher({
                         <small>{t('{count} 个邮箱地址', { count: addresses.length })}</small>
                       </span>
                       {scopeMatches(scope, 'domain', domain) && <Check size={16} />}
-                    </button>
+                    </button>}
                     <div className="mailbox-address-list">
                       {addresses.map((mailbox) => <MailboxAddressOption
                         key={mailbox.address}
@@ -367,14 +443,17 @@ export function MailboxSwitcher({
             )}
             {(error || notice) && (
               <p
-                className={`switcher-feedback${error ? ' is-error' : ''}${!managing && canManage ? ' is-above-footer' : ''}`}
+                className={`switcher-feedback${error ? ' is-error' : ''}${!managing && !showTransfers ? ' is-above-footer' : ''}`}
                 role={error ? 'alert' : 'status'} onAnimationEnd={(event) => { if (event.animationName === 'switcher-feedback-out') setNotice('') }}
               >
                 {error || notice}
               </p>
             )}
-            {!managing && canManage && (
+            {!managing && !showTransfers && (
               <footer className="switcher-footer">
+                <button className="button button--secondary button--small" type="button"
+                  onClick={() => { setShowTransfers(true); setError(''); setNotice('') }}>{t('邮箱转移')}</button>
+                {canManage && (
                 <button
                   type="button"
                   onClick={() => {
@@ -386,6 +465,7 @@ export function MailboxSwitcher({
                   <Settings2 size={16} />
                   {t('管理邮箱地址')}
                 </button>
+                )}
               </footer>
             )}
           </div>

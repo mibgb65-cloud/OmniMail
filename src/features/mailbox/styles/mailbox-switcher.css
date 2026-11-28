@@ -261,6 +261,10 @@
 }
 
 .switcher-footer {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
   padding: 9px 10px;
   border-top: 1px solid var(--line);
 }
@@ -269,6 +273,7 @@
   display: flex;
   width: 100%;
   min-height: 44px;
+  min-width: 0;
   align-items: center;
   gap: 9px;
   padding: 0 11px;
