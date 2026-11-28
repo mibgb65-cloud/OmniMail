@@ -1,4 +1,5 @@
-import { useId } from 'react'
+import { Inbox, Plus, Search, X } from 'lucide-react'
+import { useRef } from 'react'
 import type { MailboxCategory } from '../../../shared/api'
 import { t } from '../../../shared/i18n'
 import { mailboxCategories, mailboxCategoryLabels, type MailboxCategoryFilter } from '../model/mailboxCategories'
@@ -28,18 +29,37 @@ export function MailboxAddressFilters({ category, query, onCategory, onQuery }: 
   onCategory: (category: MailboxCategoryFilter) => void
   onQuery: (query: string) => void
 }) {
-  const id = useId()
+  const searchRef = useRef<HTMLInputElement>(null)
   return <div className="mailbox-address-filters">
-    <label htmlFor={id}>
-      <span className="sr-only">{t('查找邮箱地址')}</span>
-      <input id={id} type="search" value={query} maxLength={254}
+    <div className="mailbox-address-search">
+      <Search size={16} aria-hidden="true" />
+      <input ref={searchRef} type="search" aria-label={t('查找邮箱地址')} value={query} maxLength={254}
         placeholder={t('查找邮箱地址')} autoComplete="off"
         onChange={(event) => onQuery(event.target.value)} />
-    </label>
-    <select className="mailbox-category-select" value={category} aria-label={t('筛选邮箱分类')}
-      onChange={(event) => onCategory(event.target.value as MailboxCategoryFilter)}>
-      <option value="all">{t('全部分类')}</option>
-      <MailboxCategoryOptions />
-    </select>
+      {query && <button type="button" aria-label={t('清除搜索')} onClick={() => {
+        searchRef.current?.focus()
+        onQuery('')
+      }}><X size={15} aria-hidden="true" /></button>}
+    </div>
+    <div className="mailbox-filter-group" role="group" aria-label={t('筛选邮箱分类')}>
+      {(['all', ...mailboxCategories] as const).map((option) => (
+        <button key={option} type="button" aria-pressed={category === option} onClick={() => onCategory(option)}>
+          {t(option === 'all' ? '全部分类' : mailboxCategoryLabels[option])}
+        </button>
+      ))}
+    </div>
+  </div>
+}
+
+export function MailboxScopeEmpty({ onAdd }: { onAdd?: () => void }) {
+  return <div className="mailbox-scope-empty">
+    <span className="scope-icon"><Inbox size={16} aria-hidden="true" /></span>
+    <div>
+      <strong>{t('暂无可切换的邮箱')}</strong>
+      <p>{t(onAdd ? '添加邮箱地址后，即可在这里搜索和切换。' : '启用的邮箱地址会在这里显示。')}</p>
+    </div>
+    {onAdd && <button className="button button--secondary button--small" type="button" onClick={onAdd}>
+      <Plus size={15} aria-hidden="true" />{t('添加邮箱')}
+    </button>}
   </div>
 }

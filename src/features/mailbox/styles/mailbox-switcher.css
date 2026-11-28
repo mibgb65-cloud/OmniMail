@@ -147,7 +147,7 @@
   padding: 10px;
 }
 
-.mailbox-scope-list button {
+.mailbox-scope-list button:where(:not(.mailbox-address-filters *, .mailbox-scope-empty *)) {
   display: grid;
   width: 100%;
   min-height: 60px;
@@ -172,6 +172,16 @@
   background: var(--accent);
   color: var(--accent-contrast);
 }
+
+.mailbox-scope-list .mailbox-scope-overview.is-selected {
+  border: 1px solid var(--line-strong);
+  background: var(--surface-muted);
+  color: var(--text);
+}
+
+.mailbox-scope-list .mailbox-scope-overview.is-selected:hover { background: var(--surface-hover); }
+.mailbox-scope-list .mailbox-scope-overview.is-selected small { color: var(--text-secondary); }
+.mailbox-scope-overview.is-selected .scope-icon { border-color: var(--line); background: var(--surface); }
 
 .mailbox-scope-list button > span:nth-child(2) {
   display: grid;

@@ -3,6 +3,7 @@ import { message, user } from './omnimail-fixtures'
 
 test('mailbox rows copy addresses without changing the current scope', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
+  let empty = false
   await page.addInitScript(() => {
     localStorage.setItem('omnimail.deployment-guide.v1', 'seen')
     localStorage.setItem('omnimail-locale', 'zh-CN')
@@ -33,7 +34,7 @@ test('mailbox rows copy addresses without changing the current scope', async ({ 
       },
       '/api/session': { user },
       '/api/mailboxes': {
-        mailboxes: [{
+        mailboxes: empty ? [] : [{
           address: 'inbox@example.com', domain: 'example.com',
           isPrimary: true, isActive: true,
         }, ...Array.from({ length: 9 }, (_, index) => ({
@@ -47,6 +48,7 @@ test('mailbox rows copy addresses without changing the current scope', async ({ 
           createdAt: 1, updatedAt: 1,
         }],
       },
+      '/api/mailbox-transfers': { userId: '00000000-0000-4000-8000-000000000001', transfers: [] },
       '/api/messages': {
         unchanged: false, version: 1, messages: [message],
         counts: { unread: 0, starred: 0, sent: 0, trash: 0 },
@@ -123,13 +125,42 @@ test('mailbox rows copy addresses without changing the current scope', async ({ 
   expect(await page.evaluate(
     () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
   )).toBe(true)
+
+  empty = true
+  await page.setViewportSize({ width: 320, height: 680 })
+  await page.reload()
+  // 管理员初次无邮箱时先进入新增视图；返回后才是截图中的空切换器。
+  await page.getByRole('button', { name: '返回邮箱选择' }).click()
+  await expect(page.getByText('暂无可切换的邮箱')).toBeVisible()
+  await expect(page.getByRole('group', { name: '筛选邮箱分类' })).toHaveCount(0)
+  await page.getByRole('button', { name: '邮箱转移', exact: true }).click()
+  const code = page.getByRole('region', { name: '我的接收编号' }).locator('code')
+  await expect(code).toHaveText('00000000-0000-4000-8000-000000000001')
+  await expect(page.getByText('暂无邮箱转移请求。')).toBeVisible()
+  expect(await code.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+  expect(await panel.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async () => { throw new Error('Clipboard unavailable') } },
+    })
+  })
+  await page.getByRole('button', { name: '复制接收编号' }).click()
+  await expect(page.getByText('无法自动复制，请选中编号后手动复制。')).toBeVisible()
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(await code.textContent())
 })
 
 test('mailbox management supports classification, expiry, sorting and transfers', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('omnimail.deployment-guide.v1', 'seen')
     localStorage.setItem('omnimail-locale', 'zh-CN')
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async (value: string) => { localStorage.setItem('omnimail-test-transfer-id', value) } },
+    })
   })
+  const filterBy = (name: string) => page.getByRole('group', { name: '筛选邮箱分类' })
+    .getByRole('button', { name, exact: true })
   let mailboxes: Array<{ address: string; domain: string; isPrimary: boolean; isActive: boolean; category: string; expiresAt?: number | null }> = [
     { address: 'inbox@example.com', domain: 'example.com', isPrimary: true, isActive: true, category: 'daily' },
     { address: 'alias@example.com', domain: 'example.com', isPrimary: false, isActive: true, category: 'daily' },
@@ -258,7 +289,8 @@ test('mailbox management supports classification, expiry, sorting and transfers'
   await expect(aliasRow.getByRole('button', { name: '取消到期' })).toBeVisible()
   await aliasRow.getByRole('button', { name: '取消到期' }).click()
   await expect(aliasRow.getByText('未设置自动删除')).toBeVisible()
-  await page.getByRole('combobox', { name: '筛选邮箱分类' }).selectOption('temporary')
+  await filterBy('临时使用').press('Enter')
+  await expect(filterBy('临时使用')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('.managed-mailbox')).toHaveCount(1)
   await page.getByRole('searchbox', { name: '查找邮箱地址' }).fill('not-found')
   await expect(page.getByText('没有匹配的邮箱地址。')).toBeVisible()
@@ -266,19 +298,20 @@ test('mailbox management supports classification, expiry, sorting and transfers'
   await expect(aliasRow).toBeVisible()
   await page.getByRole('button', { name: '返回邮箱选择' }).click()
   await expect(page.getByRole('button', { name: /alias@example.com/ }).first()).toBeVisible()
-  await page.getByRole('searchbox', { name: '查找邮箱地址' }).clear()
-  await page.getByRole('combobox', { name: '筛选邮箱分类' }).selectOption('all')
+  await page.getByRole('button', { name: '清除搜索' }).click()
+  await expect(page.getByRole('searchbox', { name: '查找邮箱地址' })).toBeFocused()
+  await filterBy('全部分类').click()
   await page.getByRole('button', { name: '管理邮箱地址' }).click()
   await page.getByRole('combobox', { name: '新邮箱分类' }).selectOption('automation')
   await page.getByLabel('新增邮箱地址').fill('automated')
   await page.getByRole('button', { name: '添加', exact: true }).click()
   const activeTrigger = page.getByRole('button', { name: /^当前邮箱.*automated@example.com/ })
   await activeTrigger.click()
-  await expect(page.getByRole('combobox', { name: '筛选邮箱分类' })).toHaveValue('daily')
+  await expect(filterBy('日常使用')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('button', { name: /alias@example.com/ })).toHaveCount(0)
-  await page.getByRole('combobox', { name: '筛选邮箱分类' }).selectOption('automation')
+  await filterBy('自动化使用').click()
   await expect(page.getByRole('button', { name: '复制邮箱地址：automated@example.com' })).toBeVisible()
-  await page.getByRole('combobox', { name: '筛选邮箱分类' }).selectOption('all')
+  await filterBy('全部分类').click()
   await page.getByRole('button', { name: '管理邮箱地址' }).click()
   await expect(page.locator('.managed-mailbox').filter({ hasText: 'automated@example.com' })).toContainText('自动化使用')
 
@@ -287,12 +320,12 @@ test('mailbox management supports classification, expiry, sorting and transfers'
   await page.getByRole('combobox', { name: '批量移动到分类' }).selectOption('automation')
   await page.getByRole('button', { name: '移动所选：1' }).click()
   await expect(aliasRow).toContainText('自动化使用')
-  await page.getByRole('combobox', { name: '筛选邮箱分类' }).selectOption('automation')
+  await filterBy('自动化使用').click()
   await page.getByRole('button', { name: '上移邮箱：automated@example.com' }).click()
   await expect(page.locator('.managed-mailbox').first()).toContainText('automated@example.com')
   await aliasRow.locator('.mailbox-drag-handle').dragTo(page.locator('.managed-mailbox').first())
   await expect(page.locator('.managed-mailbox').first()).toContainText('alias@example.com')
-  await page.getByRole('combobox', { name: '筛选邮箱分类' }).selectOption('all')
+  await filterBy('全部分类').click()
 
   const customRow = page.locator('.managed-mailbox').filter({ hasText: 'custom-box@example.com' })
   await customRow.getByRole('button', { name: '设为主邮箱' }).click()
@@ -306,16 +339,22 @@ test('mailbox management supports classification, expiry, sorting and transfers'
   await expect(oldPrimary).toHaveCount(0)
   await page.getByRole('button', { name: '返回邮箱选择' }).click()
   await page.getByRole('button', { name: '邮箱转移', exact: true }).click()
-  await expect(page.getByRole('textbox', { name: '我的接收编号' })).toHaveValue(transferUserId)
+  await expect(page.getByRole('region', { name: '我的接收编号' }).locator('code')).toHaveText(transferUserId)
+  await page.getByRole('button', { name: '复制接收编号' }).click()
+  await expect(page.getByRole('region', { name: '我的接收编号' }).getByRole('status')).toHaveText('接收编号已复制')
+  expect(await page.evaluate(() => localStorage.getItem('omnimail-test-transfer-id'))).toBe(transferUserId)
+  await expect(page.getByLabel('选择要转移的邮箱')).toHaveCount(0)
+  await page.getByRole('button', { name: '新建转移请求' }).click()
   await page.getByLabel('选择要转移的邮箱').selectOption('alias@example.com')
   await page.getByLabel('接收方编号').fill('00000000-0000-4000-8000-000000000002')
+  await expect(page.getByRole('radio', { name: '仅转移地址' })).toBeChecked()
   await page.getByRole('button', { name: '发起转移请求' }).click()
   await expect.poll(() => sentTransfer).toMatchObject({ address: 'alias@example.com', includeHistory: false })
   await page.getByRole('button', { name: '接收邮箱' }).click()
   await page.getByRole('button', { name: '确认接收' }).click()
-  await expect(page.getByText(/已接收/)).toBeVisible()
+  await expect(page.getByText('已接收', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: '返回邮箱选择' }).click()
-  await page.getByRole('combobox', { name: '筛选邮箱分类' }).selectOption('automation')
+  await filterBy('自动化使用').click()
   const categoryScope = page.waitForRequest((request) => new URL(request.url()).searchParams.get('category') === 'automation')
   await page.getByRole('button', { name: '查看分类邮件：自动化使用' }).click()
   await categoryScope

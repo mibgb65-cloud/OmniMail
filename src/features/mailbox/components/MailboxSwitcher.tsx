@@ -1,5 +1,6 @@
 import {
   ArrowLeft,
+  ArrowLeftRight,
   AtSign,
   Check,
   ChevronDown,
@@ -29,7 +30,7 @@ import { t } from '../../../shared/i18n'
 import { MailboxAddressOption } from './MailboxAddressOption'
 import { MailboxDomainSelect } from './MailboxDomainSelect'
 import { ManagedMailboxList } from './ManagedMailboxList'
-import { MailboxAddressFilters, MailboxCategorySelect } from './MailboxCategoryControls'
+import { MailboxAddressFilters, MailboxCategorySelect, MailboxScopeEmpty } from './MailboxCategoryControls'
 import { MailboxTransferPanel } from './MailboxTransferPanel'
 import { filterMailboxes, mailboxCategory, mailboxCategoryLabels, type MailboxCategoryFilter } from '../model/mailboxCategories'
 
@@ -116,13 +117,17 @@ export function MailboxSwitcher({
   }, [visibleMailboxes])
   const filters = <MailboxAddressFilters category={categoryFilter} query={query}
     onCategory={setCategoryChoice} onQuery={setQuery} />
-  const noMatches = filtering && !visibleMailboxes.length
+  const foundArchives = categoryFilter === 'all' ? filterMailboxes(archiveMailboxes, 'all', query) : []
+  const noMatches = filtering && !visibleMailboxes.length && (managing || !foundArchives.length)
     ? <p className="mailbox-manager-note" role="status">{t('没有匹配的邮箱地址。')}</p>
     : null
   const archiveScope = scope.type === 'mailbox' ? archiveMailboxes.find((mailbox) => mailbox.address === scope.value) : undefined
   const scopeLabel = archiveScope?.archiveOf ? t('地址归档：{address}', { address: archiveScope.archiveOf })
     : scope.type === 'all' ? t('所有邮箱') : scope.type === 'category' ? t(mailboxCategoryLabels[scope.value]) : scope.value
   const showOnboarding = useEffectEvent(show)
+  function showManager() {
+    setManaging(true); setError(''); setNotice('')
+  }
 
   useEffect(() => {
     if (enabledDomains.some((domain) => domain.name === domainName)) return
@@ -148,7 +153,7 @@ export function MailboxSwitcher({
       if (!focusable.length) return
       const first = focusable[0]
       const last = focusable[focusable.length - 1]
-      if (event.shiftKey && document.activeElement === first) {
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === panelRef.current)) {
         event.preventDefault()
         last.focus()
       } else if (!event.shiftKey && document.activeElement === last) {
@@ -158,7 +163,7 @@ export function MailboxSwitcher({
     }
     document.addEventListener('keydown', keydown)
     return () => document.removeEventListener('keydown', keydown)
-  }, [panelVisible])
+  }, [panelVisible, managing, showTransfers])
 
   useEffect(() => {
     if (!open || !openingRef.current) return
@@ -294,7 +299,7 @@ export function MailboxSwitcher({
                 </button>
               )}
               <div>
-                <small>{managing ? 'SETTINGS' : 'MAILBOX SCOPE'}</small>
+                <small>{showTransfers ? 'MAILBOX TRANSFER' : managing ? 'SETTINGS' : 'MAILBOX SCOPE'}</small>
                 <h2 id="mailbox-switcher-title">
                   {t(showTransfers ? '邮箱转移' : managing ? '管理邮箱地址' : '选择查看范围')}
                 </h2>
@@ -310,7 +315,7 @@ export function MailboxSwitcher({
             </header>
 
             {showTransfers ? <div className="mailbox-manager">
-              <MailboxTransferPanel mailboxes={canManage ? mailboxes : []} onChanged={onMailboxesChanged} />
+              <MailboxTransferPanel mailboxes={mailboxes} canManage={canManage} onChanged={onMailboxesChanged} />
             </div> : managing ? (
               <div className="mailbox-manager">
                 <form className="mailbox-add-form" onSubmit={add}>
@@ -366,7 +371,7 @@ export function MailboxSwitcher({
                     : '系统尚未启用可创建邮箱的域名，请联系管理员。')}
                 </p>
 
-                {filters}
+                {mailboxes.length > 0 && filters}
                 {noMatches}
                 <ManagedMailboxList
                   mailboxes={visibleMailboxes}
@@ -383,7 +388,7 @@ export function MailboxSwitcher({
             ) : (
               <div className="mailbox-scope-list">
                 <button
-                  className={scopeMatches(scope, 'all') ? 'is-selected' : ''}
+                  className={`mailbox-scope-overview${scopeMatches(scope, 'all') ? ' is-selected' : ''}`}
                   type="button"
                   aria-pressed={scopeMatches(scope, 'all')}
                   onClick={() => select({ type: 'all' })}
@@ -396,7 +401,9 @@ export function MailboxSwitcher({
                   {scopeMatches(scope, 'all') && <Check size={16} />}
                 </button>
 
-                {filters}
+                {!loaded ? <p className="mailbox-manager-note" role="status">{t('正在读取邮箱地址…')}</p>
+                  : activeMailboxes.length || archiveMailboxes.length ? filters
+                    : <MailboxScopeEmpty onAdd={canManage && enabledDomains.length ? showManager : undefined} />}
                 {noMatches}
                 {categoryFilter !== 'all' && !query.trim() && <button type="button"
                   className={scopeMatches(scope, 'category', categoryFilter) ? 'is-selected' : ''}
@@ -405,8 +412,7 @@ export function MailboxSwitcher({
                   <span className="scope-icon"><Inbox size={17} /></span>
                   <span><strong>{t('查看分类邮件：{category}', { category: t(mailboxCategoryLabels[categoryFilter]) })}</strong></span>
                 </button>}
-                {categoryFilter === 'all' && archiveMailboxes.filter((mailbox) =>
-                  mailbox.archiveOf?.includes(query.trim().toLowerCase())).map((mailbox) => (
+                {foundArchives.map((mailbox) => (
                   <button key={mailbox.address} type="button" aria-pressed={scopeMatches(scope, 'mailbox', mailbox.address)}
                     onClick={() => select({ type: 'mailbox', value: mailbox.address })}>
                     <span className="scope-icon"><Inbox size={17} /></span>
@@ -452,15 +458,13 @@ export function MailboxSwitcher({
             {!managing && !showTransfers && (
               <footer className="switcher-footer">
                 <button className="button button--secondary button--small" type="button"
-                  onClick={() => { setShowTransfers(true); setError(''); setNotice('') }}>{t('邮箱转移')}</button>
+                  onClick={() => { setShowTransfers(true); setError(''); setNotice('') }}>
+                  <ArrowLeftRight size={16} aria-hidden="true" />{t('邮箱转移')}
+                </button>
                 {canManage && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setManaging(true)
-                    setError('')
-                    setNotice('')
-                  }}
+                  onClick={showManager}
                 >
                   <Settings2 size={16} />
                   {t('管理邮箱地址')}

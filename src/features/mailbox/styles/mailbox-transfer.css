@@ -1,0 +1,134 @@
+.mailbox-transfer-panel {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+
+.mailbox-transfer-panel h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.mailbox-transfer-panel p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.mailbox-transfer-panel :is(button, input, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.mailbox-transfer-identity {
+  display: grid;
+  gap: 9px;
+  padding: 11px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface-muted);
+}
+
+.mailbox-transfer-identity__intro {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+}
+
+.mailbox-transfer-identity__intro h3 { margin: 1px 0 3px; }
+.mailbox-transfer-identity__intro .button { min-height: 36px; padding-inline: 8px; }
+
+.mailbox-transfer-icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+
+.mailbox-transfer-code {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: 500 12px/1.5 ui-monospace, Consolas, monospace;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.mailbox-transfer-feedback { padding: 5px 0; }
+.mailbox-transfer-feedback.is-error { color: var(--danger); }
+.mailbox-transfer-actions { display: flex; align-items: center; gap: 8px; }
+.mailbox-transfer-actions:empty { display: none; }
+.mailbox-transfer-actions .button { min-height: 40px; }
+
+.mailbox-transfer-form {
+  display: grid;
+  gap: 9px;
+  padding: 11px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+
+.mailbox-transfer-form > label {
+  display: grid;
+  gap: 4px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mailbox-transfer-form input:not([type="radio"]),
+.mailbox-transfer-form select {
+  min-height: 40px;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.mailbox-transfer-modes { display: flex; flex-wrap: wrap; gap: 5px 12px; min-width: 0; padding: 0; border: 0; }
+.mailbox-transfer-modes legend { padding: 0; font-size: 12px; font-weight: 600; }
+.mailbox-transfer-modes label { display: inline-flex; min-height: 34px; align-items: center; gap: 5px; font-size: 12px; }
+.mailbox-transfer-modes input { accent-color: var(--accent); }
+.mailbox-transfer-form > .button { min-height: 40px; justify-self: start; }
+
+.mailbox-transfer-requests { display: grid; gap: 7px; }
+.mailbox-transfer-requests > header { display: flex; min-height: 38px; align-items: center; justify-content: space-between; }
+.mailbox-transfer-requests > header .icon-button { width: 36px; height: 36px; }
+
+.mailbox-transfer-empty {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 14px 8px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 11px;
+  text-align: center;
+}
+
+.mailbox-transfer-empty .mailbox-transfer-icon { margin-bottom: 2px; background: var(--surface-muted); }
+.mailbox-transfer-empty strong { color: var(--text); font-size: 13px; }
+.mailbox-transfer-request { display: grid; gap: 8px; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; }
+.mailbox-transfer-request__head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 7px; }
+.mailbox-transfer-request__head strong { font-size: 13px; overflow-wrap: anywhere; }
+.mailbox-transfer-state { margin-block: 2px; padding: 3px 6px; border-radius: 6px; background: var(--surface-muted); color: var(--text-secondary); font-size: 11px; font-weight: 700; }
+.mailbox-transfer-state.is-pending { background: var(--warning-soft); color: var(--warning); }
+.mailbox-transfer-state.is-accepted { background: var(--success-soft); color: var(--success); }
+.mailbox-transfer-confirm { display: grid; gap: 6px; padding: 8px; border-radius: 8px; background: var(--surface-muted); }
