@@ -161,6 +161,8 @@ test('mailbox management supports classification, expiry, sorting and transfers'
   })
   const filterBy = (name: string) => page.getByRole('group', { name: '筛选邮箱分类' })
     .getByRole('button', { name, exact: true })
+  const createCategory = (name: string) => page.getByRole('group', { name: '新邮箱分类' })
+    .getByRole('button', { name, exact: true })
   let mailboxes: Array<{ address: string; domain: string; isPrimary: boolean; isActive: boolean; category: string; expiresAt?: number | null }> = [
     { address: 'inbox@example.com', domain: 'example.com', isPrimary: true, isActive: true, category: 'daily' },
     { address: 'alias@example.com', domain: 'example.com', isPrimary: false, isActive: true, category: 'daily' },
@@ -302,7 +304,7 @@ test('mailbox management supports classification, expiry, sorting and transfers'
   await expect(page.getByRole('searchbox', { name: '查找邮箱地址' })).toBeFocused()
   await filterBy('全部分类').click()
   await page.getByRole('button', { name: '管理邮箱地址' }).click()
-  await page.getByRole('combobox', { name: '新邮箱分类' }).selectOption('automation')
+  await createCategory('自动化使用').click()
   await page.getByLabel('新增邮箱地址').fill('automated')
   await page.getByRole('button', { name: '添加', exact: true }).click()
   const activeTrigger = page.getByRole('button', { name: /^当前邮箱.*automated@example.com/ })
@@ -359,4 +361,30 @@ test('mailbox management supports classification, expiry, sorting and transfers'
   await page.getByRole('button', { name: '查看分类邮件：自动化使用' }).click()
   await categoryScope
   await expect(page.getByRole('button', { name: /^当前邮箱.*自动化使用/ })).toBeVisible()
+  await page.setViewportSize({ width: 320, height: 680 })
+  await page.getByRole('button', { name: /^当前邮箱.*自动化使用/ }).click()
+  await page.getByRole('button', { name: '管理邮箱地址' }).click()
+  await createCategory('临时使用').press('Enter')
+  await expect(createCategory('临时使用')).toHaveAttribute('aria-pressed', 'true')
+  const expirySwitch = page.getByRole('switch', { name: '到期后自动删除' })
+  const duration = page.getByRole('spinbutton', { name: '新邮箱有效期（天）' })
+  await expect(expirySwitch).not.toBeChecked()
+  await expect(duration).toHaveCount(0)
+  await expirySwitch.press('Space')
+  await expect(expirySwitch).toBeChecked()
+  await expect(duration).toHaveValue('3')
+  const manager = page.getByRole('dialog', { name: '管理邮箱地址' })
+  expect(await manager.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+  await page.getByLabel('新增邮箱地址').fill('expires')
+  await duration.fill('31')
+  await expect(duration).toHaveAttribute('aria-invalid', 'true')
+  const addMailbox = manager.getByRole('button', { name: '添加', exact: true })
+  await expect(addMailbox).toBeDisabled()
+  await duration.fill('7')
+  const createRequest = page.waitForRequest((request) => request.method() === 'POST'
+    && new URL(request.url()).pathname === '/api/mailboxes')
+  await addMailbox.click()
+  expect((await createRequest).postDataJSON()).toEqual({
+    address: 'expires@example.com', category: 'temporary', expiresInDays: 7,
+  })
 })

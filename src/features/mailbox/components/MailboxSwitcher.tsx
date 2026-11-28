@@ -1,7 +1,6 @@
 import {
   ArrowLeft,
   ArrowLeftRight,
-  AtSign,
   Check,
   ChevronDown,
   Globe2,
@@ -30,7 +29,8 @@ import { t } from '../../../shared/i18n'
 import { MailboxAddressOption } from './MailboxAddressOption'
 import { MailboxDomainSelect } from './MailboxDomainSelect'
 import { ManagedMailboxList } from './ManagedMailboxList'
-import { MailboxAddressFilters, MailboxCategorySelect, MailboxScopeEmpty } from './MailboxCategoryControls'
+import { MailboxAddressFilters, MailboxScopeEmpty } from './MailboxCategoryControls'
+import { MailboxCreateOptions } from './MailboxCreateOptions'
 import { MailboxTransferPanel } from './MailboxTransferPanel'
 import { filterMailboxes, mailboxCategory, mailboxCategoryLabels, type MailboxCategoryFilter } from '../model/mailboxCategories'
 
@@ -319,24 +319,11 @@ export function MailboxSwitcher({
             </div> : managing ? (
               <div className="mailbox-manager">
                 <form className="mailbox-add-form" onSubmit={add}>
-                  {hasPrimary && <fieldset className="mailbox-category-create">
-                    <legend className="sr-only">{t('新邮箱分类')}</legend>
-                    <MailboxCategorySelect label={t('新邮箱分类')} value={newCategory}
-                      onChange={setNewCategory} disabled={Boolean(busyAddress)} />
-                    {newCategory === 'temporary' && <>
-                      <label className="mailbox-check"><input type="checkbox" checked={autoExpire}
-                        disabled={Boolean(busyAddress)} onChange={(event) => setAutoExpire(event.target.checked)} />
-                        {t('到期后自动删除')}</label>
-                      {autoExpire ? <>
-                        <input className="mailbox-expiry-days" type="number" min={1} max={30} value={expiryDays}
-                          aria-label={t('新邮箱有效期（天）')} onChange={(event) => setExpiryDays(event.target.value)} required />
-                        <p className="mailbox-category-note">{t('到期后停止收发，并永久清理邮件、草稿和附件。')}</p>
-                      </> : <p className="mailbox-category-note">{t('临时分类的邮箱不会自动删除。')}</p>}
-                    </>}
-                  </fieldset>}
+                  {hasPrimary && <MailboxCreateOptions category={newCategory} autoExpire={autoExpire}
+                    days={expiryDays} validDays={validExpiry} disabled={Boolean(busyAddress)}
+                    onCategory={setNewCategory} onAutoExpire={setAutoExpire} onDays={setExpiryDays} />}
                   <label htmlFor="new-mailbox-local-part">{t('新增邮箱地址')}</label>
-                  <div>
-                    <AtSign size={16} />
+                  <div className="mailbox-add-address">
                     <input
                       id="new-mailbox-local-part"
                       type="text"

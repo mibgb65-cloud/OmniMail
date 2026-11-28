@@ -42,11 +42,11 @@
     padding: 11px;
   }
 
-  .mailbox-add-form > div {
-    grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1.2fr);
+  .mailbox-add-address {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.2fr);
   }
 
-  .mailbox-add-form .button {
+  .mailbox-add-address > .button {
     grid-column: 1 / -1;
     width: 100%;
   }

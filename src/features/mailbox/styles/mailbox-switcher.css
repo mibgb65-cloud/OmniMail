@@ -314,10 +314,10 @@
   font-weight: 600;
 }
 
-.mailbox-add-form > div {
+.mailbox-add-address {
   display: grid;
   min-height: 46px;
-  grid-template-columns: auto minmax(70px, 1fr) auto minmax(120px, 1.3fr) auto;
+  grid-template-columns: minmax(70px, 1fr) auto minmax(120px, 1.3fr) auto;
   align-items: center;
   gap: 8px;
   padding: 4px 4px 4px 11px;
@@ -327,12 +327,12 @@
   color: var(--text-tertiary);
 }
 
-.mailbox-add-form > div:focus-within {
+.mailbox-add-address:focus-within {
   border-color: var(--line-strong);
   background: var(--surface);
 }
 
-.mailbox-add-form input {
+.mailbox-add-address > input {
   width: 100%;
   min-width: 0;
   height: 36px;

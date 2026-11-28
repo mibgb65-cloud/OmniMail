@@ -5,6 +5,9 @@ import { t } from '../../../shared/i18n'
 import { mailboxCategories, mailboxCategoryLabels, type MailboxCategoryFilter } from '../model/mailboxCategories'
 import '../styles/mailbox-categories.css'
 
+const filterCategories = ['all', ...mailboxCategories] as const
+const categoryButtonLabels = { all: '全部分类', ...mailboxCategoryLabels } as const
+
 export function MailboxCategoryOptions() {
   return mailboxCategories.map((category) => (
     <option key={category} value={category}>{t(mailboxCategoryLabels[category])}</option>
@@ -21,6 +24,25 @@ export function MailboxCategorySelect({ label, value, disabled, onChange }: {
     disabled={disabled} onChange={(event) => onChange(event.target.value as MailboxCategory)}>
     <MailboxCategoryOptions />
   </select>
+}
+
+export function MailboxCategoryButtons<Category extends MailboxCategoryFilter>({
+  label, options, value, disabled, onChange,
+}: {
+  label: string
+  options: readonly Category[]
+  value: Category
+  disabled?: boolean
+  onChange: (category: Category) => void
+}) {
+  return <div className="mailbox-filter-group" role="group" aria-label={label}>
+    {options.map((option) => (
+      <button key={option} type="button" aria-pressed={value === option} disabled={disabled}
+        onClick={() => onChange(option)}>
+        {t(categoryButtonLabels[option])}
+      </button>
+    ))}
+  </div>
 }
 
 export function MailboxAddressFilters({ category, query, onCategory, onQuery }: {
@@ -41,13 +63,7 @@ export function MailboxAddressFilters({ category, query, onCategory, onQuery }: 
         onQuery('')
       }}><X size={15} aria-hidden="true" /></button>}
     </div>
-    <div className="mailbox-filter-group" role="group" aria-label={t('筛选邮箱分类')}>
-      {(['all', ...mailboxCategories] as const).map((option) => (
-        <button key={option} type="button" aria-pressed={category === option} onClick={() => onCategory(option)}>
-          {t(option === 'all' ? '全部分类' : mailboxCategoryLabels[option])}
-        </button>
-      ))}
-    </div>
+    <MailboxCategoryButtons label={t('筛选邮箱分类')} options={filterCategories} value={category} onChange={onCategory} />
   </div>
 }
 
