@@ -80,15 +80,23 @@ export const iCloudEndpoints: ApiEndpoint[] = [
   {
     method: 'GET', path: '/api/icloud/inbox', group: 'icloud', auth: 'authenticated',
     title: l('读取 iCloud 最近来信', 'List recent iCloud mail'),
-    description: l('通过 IMAP 读取或搜索最近邮件摘要；Web 回退仅过滤当前摘要。', 'Read or search recent IMAP message summaries; Web fallback filters current summaries only.'),
-    request: 'Query · accountId, alias?, q?, limit=1..50?, days=0..365?', response: '200 · { messages, method=imap|web }',
+    description: l(
+      '默认读取收件箱。可用 folder=junk 列出或搜索垃圾邮件，需要应用专用密码，仅使用 IMAP，不回退到 Web。',
+      'Defaults to Inbox. Use folder=junk to list or search Junk with an app-specific password over IMAP only, without Web fallback.',
+    ),
+    request: 'Query · accountId, folder? (inbox|junk), alias?, q?, limit=1..50?, days=0..365?',
+    response: '200 · { messages, method=imap|web, uidValidity (Junk only) }',
     examplePath: '/api/icloud/inbox?accountId=icloud_account_id&limit=20&days=7',
   },
   {
     method: 'GET', path: '/api/icloud/inbox/:uid', group: 'icloud', auth: 'authenticated',
     title: l('读取 iCloud 邮件正文', 'Read an iCloud message'),
-    description: l('通过 IMAP UID 读取完整正文，并将未读邮件同步标记为 Seen。', 'Read full content by IMAP UID and synchronize unread mail to Seen.'),
-    request: 'Path · uid; Query · accountId', response: '200 · { message: { …, isRead=true } }',
+    description: l(
+      '收件箱邮件打开后标记已读。用 folder=junk 时须带上列表返回的 uidValidity，打开不会改变已读状态；文件夹版本变化返回 409，需先刷新列表。',
+      'Inbox messages are marked read. Junk details require folder=junk and the uidValidity from the list, and do not change read state. Refresh the list after a 409 mailbox version change.',
+    ),
+    request: 'Path · uid; Query · accountId, folder? (inbox|junk), uidValidity (required for Junk)',
+    response: '200 · { message }',
     examplePath: '/api/icloud/inbox/:uid?accountId=icloud_account_id',
   },
 ]

@@ -15,6 +15,8 @@ async function mockICloud(page: Page, options: {
   }]
   const inboxAliases: string[] = []
   const inboxQueries: string[] = []
+  const junkQueries: string[] = []
+  const junkReads: Array<string | null> = []
   const messageReads: string[] = []
   const createdLabels: string[] = []
   const createdEmails: string[] = []
@@ -144,6 +146,13 @@ async function mockICloud(page: Page, options: {
     if (path === '/api/icloud/inbox') {
       const alias = url.searchParams.get('alias') || ''
       const query = url.searchParams.get('q') || ''
+      if (url.searchParams.get('folder') === 'junk') {
+        junkQueries.push(query)
+        return json(route, { method: 'imap', uidValidity: 908, messages: !query || query === 'code' ? [{
+          id: '42', subject: 'Verification code', from: 'Service <sender@example.com>', to: alias || 'shop@icloud.com',
+          date: '', preview: 'Code 123456', body: '', html: '', isRead: false,
+        }] : [] })
+      }
       inboxAliases.push(alias)
       inboxQueries.push(query)
       const messages = query === 'missing' ? [] : [{
@@ -154,6 +163,14 @@ async function mockICloud(page: Page, options: {
       return json(route, { method: hasAppPassword ? 'imap' : 'web', messages })
     }
     if (path === '/api/icloud/inbox/42') {
+      if (url.searchParams.get('folder') === 'junk') {
+        junkReads.push(url.searchParams.get('uidValidity'))
+        return json(route, { message: {
+          id: '42', subject: 'Verification code', from: 'Service <sender@example.com>', to: 'shop@icloud.com',
+          date: '', preview: 'Code 123456', body: 'Code 123456', isRead: false,
+          html: '<h1>Code 123456</h1><img alt="Tracker" src="https://tracker.invalid/pixel" data-omnimail-src="/api/remote-images?url=https://tracker.invalid/pixel">',
+        } })
+      }
       messageReads.push('42')
       return json(route, { message: {
       id: '42', from: 'GitHub <noreply_at_github_com_22h56q5td86002_47bfb5aa@icloud.com>', to: 'shop@icloud.com',
@@ -167,7 +184,7 @@ async function mockICloud(page: Page, options: {
   return {
     accountCreates, accountNames, cookieUpdates, createdEmails, createdLabels, createdPreviewIds,
     deletedAccountIds,
-    inboxAliases, inboxQueries, messageReads, passwordUpdates, previewedEmails,
+    inboxAliases, inboxQueries, junkQueries, junkReads, messageReads, passwordUpdates, previewedEmails,
   }
 }
 
@@ -314,6 +331,60 @@ test('iCloud workspace is available to a regular user and reads a message', asyn
   expect(state.messageReads).toHaveLength(1)
 })
 
+test('opens Junk explicitly without mixing equal UIDs or loading remote images', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 })
+  const state = await mockICloud(page)
+  const trackerRequests: string[] = []
+  await page.route('**://tracker.invalid/**', (route) => route.abort())
+  page.on('request', (request) => { if (request.url().includes('tracker.invalid')) trackerRequests.push(request.url()) })
+  await page.goto('/icloud?source=icloud&accountId=icloud-1&messageId=42')
+  const frame = page.frameLocator('iframe[title^="邮件正文"]')
+  const junk = page.getByRole('button', { name: '垃圾邮件', exact: true })
+  const inbox = page.getByRole('group', { name: '邮箱文件夹' }).getByRole('button', { name: '收件箱', exact: true })
+  await expect(frame.getByRole('heading', { name: 'Full receipt body.' })).toBeVisible({ timeout: 15_000 })
+  expect(state.junkQueries).toEqual([])
+
+  await junk.press('Enter')
+  await expect(junk).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText('Your receipt')).toBeHidden()
+  const search = page.getByRole('searchbox', { name: '搜索邮件' })
+  await search.fill('missing')
+  await expect(page.getByRole('heading', { name: '没有匹配的垃圾邮件' })).toBeVisible()
+  await search.fill('code')
+  await expect.poll(() => state.junkQueries.at(-1)).toBe('code')
+  const row = page.getByRole('option').filter({ hasText: 'Verification code' })
+  await row.getByRole('button').click()
+  await expect(frame.getByRole('heading', { name: 'Code 123456' })).toBeVisible()
+  await expect(frame.getByRole('img', { name: 'Tracker' })).not.toHaveAttribute('src', /.+/)
+  expect(trackerRequests).toEqual([])
+  await expect(row).toHaveClass(/is-unread/)
+  expect(state.junkReads).toEqual(['908'])
+  await search.fill('')
+  await expect(frame.getByRole('heading', { name: 'Code 123456' })).toBeHidden()
+
+  let releaseJunk = () => {}
+  const pendingJunk = new Promise<void>((resolve) => { releaseJunk = resolve })
+  await page.route(/\/api\/icloud\/inbox\/42\?/, async (route) => {
+    const isJunk = new URL(route.request().url()).searchParams.get('folder') === 'junk'
+    if (isJunk) await pendingJunk
+    await route.fallback().catch(() => {}) // 切换目录可能已经取消请求
+  })
+  const requested = page.waitForRequest((request) => /\/inbox\/42\?.*folder=junk/.test(request.url()))
+  await row.getByRole('button').click()
+  await requested
+  await inbox.click()
+  releaseJunk()
+  await expect(frame.getByRole('heading', { name: 'Code 123456' })).toBeHidden()
+  await page.getByRole('button', { name: /Your receipt/ }).click()
+  await expect(frame.getByRole('heading', { name: 'Full receipt body.' })).toBeVisible()
+  expect(state.messageReads).toEqual(['42'])
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.getByRole('button', { name: '返回邮件列表' }).click()
+  await junk.click()
+  await expect(row).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+})
+
 test('uses the branded danger dialog before deleting an iCloud account', async ({ page }) => {
   const state = await mockICloud(page)
   await page.goto('/icloud')
@@ -395,6 +466,8 @@ test('adds optional IMAP credentials together with an iCloud account', async ({ 
 test('explains Cookie summary mode before an app-specific password is configured', async ({ page }) => {
   await mockICloud(page, { hasAppPassword: false })
   await page.goto('/icloud')
+  await expect(page.getByRole('button', { name: '垃圾邮件', exact: true })).toBeDisabled()
+  await expect(page.getByText('查看垃圾邮件需要先配置应用专用密码。')).toBeVisible()
 
   const status = page.locator('.icloud-mail-status')
   await expect(status).toHaveText(/Web 摘要/)

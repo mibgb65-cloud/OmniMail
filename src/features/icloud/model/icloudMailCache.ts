@@ -5,14 +5,19 @@ export const ICLOUD_MESSAGE_CACHE_MS = 10 * 60_000
 const MAX_INBOX_ENTRIES = 6
 const MAX_MESSAGE_ENTRIES = 30
 
+export type ICloudMailFolder = 'inbox' | 'junk'
+export type ICloudMessageLocation = { folder: 'inbox' } | { folder: 'junk'; uidValidity: number }
+
 export type ICloudInboxSnapshot = {
   messages: ICloudMessage[]
   method: 'imap' | 'web'
+  uidValidity?: number
 }
 
 export type ICloudInboxScope = {
   userId: string
   accountId: string
+  folder: ICloudMailFolder
   alias: string
   query: string
 }
@@ -25,11 +30,11 @@ let activeUserId = ''
 const inboxCache = new Map<string, InboxEntry>()
 const messageCache = new Map<string, MessageEntry>()
 
-function inboxKey(scope: ICloudInboxScope): string {
-  return JSON.stringify([scope.userId, scope.accountId, scope.alias, scope.query])
+export function iCloudInboxKey(scope: ICloudInboxScope): string {
+  return JSON.stringify([scope.userId, scope.accountId, scope.folder, scope.alias, scope.query])
 }
 
-function messageKey(userId: string, accountId: string, uid: string): string {
+function inboxMessageKey(userId: string, accountId: string, uid: string): string {
   return JSON.stringify([userId, accountId, uid])
 }
 
@@ -55,7 +60,7 @@ export function readICloudInboxCache(
   scope: ICloudInboxScope,
   now = Date.now(),
 ): { value: ICloudInboxSnapshot; fresh: boolean } | null {
-  const key = inboxKey(scope)
+  const key = iCloudInboxKey(scope)
   const entry = inboxCache.get(key)
   if (!entry) return null
   touch(inboxCache, key, entry)
@@ -67,43 +72,46 @@ export function writeICloudInboxCache(
   snapshot: ICloudInboxSnapshot,
   now = Date.now(),
 ): ICloudInboxSnapshot {
-  const messages = snapshot.messages.map((message) => {
-    const detail = messageCache.get(messageKey(scope.userId, scope.accountId, message.id))
-    return detail?.value.isRead && now - detail.cachedAt < ICLOUD_MESSAGE_CACHE_MS
-      ? { ...message, isRead: true }
-      : message
-  })
-  const value = { ...snapshot, messages }
-  touch(inboxCache, inboxKey(scope), { scope, value, cachedAt: now })
+  // 只有收件箱详情会修改已读标记；Junk 以列表查询时的服务端标记为准。
+  const value = scope.folder === 'inbox' ? {
+    ...snapshot,
+    messages: snapshot.messages.map((message) => {
+      const detail = messageCache.get(inboxMessageKey(scope.userId, scope.accountId, message.id))
+      return detail?.value.isRead && now - detail.cachedAt < ICLOUD_MESSAGE_CACHE_MS
+        ? { ...message, isRead: true }
+        : message
+    }),
+  } : snapshot
+  touch(inboxCache, iCloudInboxKey(scope), { scope, value, cachedAt: now })
   trim(inboxCache, MAX_INBOX_ENTRIES)
   return value
 }
 
-export function readICloudMessageCache(
+export function readICloudInboxMessageCache(
   userId: string,
   accountId: string,
   uid: string,
   now = Date.now(),
 ): { value: ICloudMessage; fresh: boolean } | null {
-  const key = messageKey(userId, accountId, uid)
+  const key = inboxMessageKey(userId, accountId, uid)
   const entry = messageCache.get(key)
   if (!entry) return null
   touch(messageCache, key, entry)
   return { value: entry.value, fresh: now - entry.cachedAt < ICLOUD_MESSAGE_CACHE_MS }
 }
 
-export function writeICloudMessageCache(
+export function writeICloudInboxMessageCache(
   userId: string,
   accountId: string,
   message: ICloudMessage,
   now = Date.now(),
 ): ICloudMessage {
-  const key = messageKey(userId, accountId, message.id)
+  const key = inboxMessageKey(userId, accountId, message.id)
   touch(messageCache, key, { userId, accountId, value: message, cachedAt: now })
   trim(messageCache, MAX_MESSAGE_ENTRIES)
   if (message.isRead) {
     for (const [inboxKeyValue, entry] of inboxCache) {
-      if (entry.scope.userId !== userId || entry.scope.accountId !== accountId) continue
+      if (entry.scope.userId !== userId || entry.scope.accountId !== accountId || entry.scope.folder !== 'inbox') continue
       const messages = entry.value.messages.map((item) => (
         item.id === message.id ? { ...item, isRead: true } : item
       ))

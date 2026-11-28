@@ -310,20 +310,20 @@ curl --request DELETE \
 }'
 ```
 
-<!-- endpoint:GET /api/icloud/inbox catalog:5b5583941f1f -->
+<!-- endpoint:GET /api/icloud/inbox catalog:05b3deb971c4 -->
 ## `GET /api/icloud/inbox`
 
 **读取 iCloud 最近来信 / List recent iCloud mail**
 
-通过 IMAP 读取或搜索最近邮件摘要；Web 回退仅过滤当前摘要。
+默认读取收件箱。可用 folder=junk 列出或搜索垃圾邮件，需要应用专用密码，仅使用 IMAP，不回退到 Web。
 
-> Read or search recent IMAP message summaries; Web fallback filters current summaries only.
+> Defaults to Inbox. Use folder=junk to list or search Junk with an app-specific password over IMAP only, without Web fallback.
 
 | 项目 | 内容 |
 | --- | --- |
 | 认证 | 登录用户；支持 Session Cookie 或 Access Token |
-| 请求 | Query · accountId, alias?, q?, limit=1..50?, days=0..365? |
-| 成功响应 | 200 · { messages, method=imap\|web } |
+| 请求 | Query · accountId, folder? (inbox\|junk), alias?, q?, limit=1..50?, days=0..365? |
+| 成功响应 | 200 · { messages, method=imap\|web, uidValidity (Junk only) } |
 
 ### cURL 示例
 
@@ -333,20 +333,20 @@ curl --request GET \
   --header "Authorization: Bearer om_at_..."
 ```
 
-<!-- endpoint:GET /api/icloud/inbox/:uid catalog:03d3ee97229b -->
+<!-- endpoint:GET /api/icloud/inbox/:uid catalog:cdf8dac81bd0 -->
 ## `GET /api/icloud/inbox/{uid}`
 
 **读取 iCloud 邮件正文 / Read an iCloud message**
 
-通过 IMAP UID 读取完整正文，并将未读邮件同步标记为 Seen。
+收件箱邮件打开后标记已读。用 folder=junk 时须带上列表返回的 uidValidity，打开不会改变已读状态；文件夹版本变化返回 409，需先刷新列表。
 
-> Read full content by IMAP UID and synchronize unread mail to Seen.
+> Inbox messages are marked read. Junk details require folder=junk and the uidValidity from the list, and do not change read state. Refresh the list after a 409 mailbox version change.
 
 | 项目 | 内容 |
 | --- | --- |
 | 认证 | 登录用户；支持 Session Cookie 或 Access Token |
-| 请求 | Path · uid; Query · accountId |
-| 成功响应 | 200 · { message: { …, isRead=true } } |
+| 请求 | Path · uid; Query · accountId, folder? (inbox\|junk), uidValidity (required for Junk) |
+| 成功响应 | 200 · { message } |
 
 ### cURL 示例
 

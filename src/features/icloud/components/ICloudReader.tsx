@@ -7,9 +7,10 @@ import { t } from '../../../shared/i18n'
 import { ICloudMessageBody } from '../../../shared/ui/mail-workspace/ICloudMessageBody'
 import { MessageReaderToolbarTitle } from '../../../shared/ui/mail-workspace/MessageReaderToolbarTitle'
 
-export function ICloudReader({ message, loading, method, remoteImagesEnabled, onBack }: {
+export function ICloudReader({ message, loading, error, method, remoteImagesEnabled, onBack }: {
   message: ICloudMessage | null
   loading: boolean
+  error: string
   method: 'imap' | 'web' | ''
   remoteImagesEnabled: boolean
   onBack: () => void
@@ -45,7 +46,8 @@ export function ICloudReader({ message, loading, method, remoteImagesEnabled, on
             </div>
           </div>
           {method === 'web' && <div className="icloud-reader-web-note"><KeyRound size={15} /><span><strong>{t('当前显示 iCloud Web 摘要')}</strong>{t('配置当前账号的应用专用密码后，可读取 IMAP 完整正文。')}</span></div>}
-          <div className="icloud-reader-body"><ICloudMessageBody message={message} remoteImagesEnabled={remoteImagesEnabled} /></div>
+          {error ? <p className="list-error" role="alert">{t(error)}</p>
+            : <div className="icloud-reader-body"><ICloudMessageBody message={message} remoteImagesEnabled={remoteImagesEnabled} /></div>}
         </div>
       </div>
       <button className={`reader-scroll-top${readerScroll.subjectPinned ? ' is-visible' : ''}`}

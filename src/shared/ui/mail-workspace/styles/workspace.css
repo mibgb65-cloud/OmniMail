@@ -90,6 +90,44 @@
   color: var(--success);
 }
 
+.icloud-folder-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0 12px 8px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.icloud-folder-switch button {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.icloud-folder-switch button[aria-pressed="true"] {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 650;
+}
+
+.icloud-folder-switch button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.icloud-folder-switch button:disabled { color: var(--text-tertiary); cursor: not-allowed; }
+.icloud-folder-note { margin: 0 14px 10px; color: var(--text-secondary); font-size: 12px; }
+
 .icloud-list-context {
   display: grid;
   min-height: 58px;

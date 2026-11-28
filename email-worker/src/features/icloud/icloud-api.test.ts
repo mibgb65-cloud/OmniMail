@@ -1,16 +1,24 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createICloudAccount,
   createICloudAlias,
+  getICloudMessage,
+  listICloudInbox,
   previewICloudAlias,
   updateICloudAccountName,
 } from './icloud-api'
+import { ICloudRemoteError } from './icloud-apple'
+import { ICloudAccountStore } from './icloud-store'
+import type { ICloudAccount, ICloudMessage } from './icloud-types'
 import type { Env, SessionUser } from '../../app/types'
 
 const imap = vi.hoisted(() => ({
   open: vi.fn(async () => undefined),
   test: vi.fn(async () => undefined),
   close: vi.fn(async () => undefined),
+  listInbox: vi.fn<() => Promise<ICloudMessage[]>>(),
+  listJunk: vi.fn<() => Promise<{ uidValidity: number; messages: ICloudMessage[] }>>(),
+  getJunkMessage: vi.fn<() => Promise<ICloudMessage>>(),
 }))
 
 vi.mock('./icloud-imap', () => ({
@@ -18,6 +26,9 @@ vi.mock('./icloud-imap', () => ({
     open = imap.open
     test = imap.test
     close = imap.close
+    listInbox = imap.listInbox
+    listJunk = imap.listJunk
+    getJunkMessage = imap.getJunkMessage
   },
 }))
 vi.mock('../../shared/audit/audit', () => ({ writeAudit: vi.fn(async () => undefined) }))
@@ -43,6 +54,76 @@ function request(body: unknown): Request {
     body: JSON.stringify(body),
   })
 }
+
+describe('iCloud Junk API contract', () => {
+  const env = { ICLOUD_CREDENTIALS_KEY: 'key-that-is-at-least-thirty-two-characters' } as Env
+  const account = {
+    id: 'icloud-1', userId: user.id, icloudEmail: 'test@icloud.com',
+    appPassword: 'test-placeholder', cookies: { session: 'unused' },
+  } as ICloudAccount
+  const message: ICloudMessage = {
+    id: '42', from: '', to: 'alias@icloud.com', subject: 'Test code', date: '',
+    preview: '', body: 'Test code 123456', html: '', isRead: false,
+  }
+  const list = (query: string) => listICloudInbox(env, user, new Request(`https://mail.example.com/api/icloud/inbox?accountId=icloud-1&${query}`))
+  const detail = (uid: string, query: string) => getICloudMessage(
+    env, user, uid, new Request(`https://mail.example.com/api/icloud/inbox/${uid}?accountId=icloud-1&${query}`),
+  )
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.spyOn(ICloudAccountStore.prototype, 'get').mockResolvedValue(account)
+    imap.open.mockResolvedValue(undefined)
+    imap.listInbox.mockResolvedValue([])
+    imap.listJunk.mockResolvedValue({ uidValidity: 908, messages: [message] })
+    imap.getJunkMessage.mockResolvedValue(message)
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('keeps the default Inbox response and returns a read-only Junk snapshot only on request', async () => {
+    const inbox = await list('')
+    expect(inbox.status).toBe(200)
+    await expect(inbox.json()).resolves.toEqual({ messages: [], method: 'imap' })
+    expect(imap.listJunk).not.toHaveBeenCalled()
+
+    const junk = await list('folder=junk&alias=alias%40icloud.com&q=code&limit=999&days=999')
+    expect(junk.headers.get('Cache-Control')).toBe('private, no-store')
+    await expect(junk.json()).resolves.toEqual({ messages: [message], method: 'imap', uidValidity: 908 })
+    expect(imap.listJunk).toHaveBeenCalledWith(50, 365, 'code', 'alias@icloud.com')
+
+    const opened = await detail('42', 'folder=junk&uidValidity=908')
+    await expect(opened.json()).resolves.toEqual({ message })
+    expect(imap.getJunkMessage).toHaveBeenCalledWith('42', 908)
+  })
+
+  it('rejects invalid folder, search, UID and version before touching IMAP', async () => {
+    expect((await list('folder=Trash')).status).toBe(400)
+    expect((await list('folder=inbox&folder=junk')).status).toBe(400)
+    expect((await list('folder=junk&q=bad%00query')).status).toBe(400)
+    expect((await list('folder=junk&alias=invalid')).status).toBe(400)
+    expect((await detail('4294967296', 'folder=junk&uidValidity=908')).status).toBe(400)
+    expect((await detail('42', 'folder=junk')).status).toBe(400)
+    expect((await detail('42', 'uidValidity=908')).status).toBe(400)
+    expect(imap.open).not.toHaveBeenCalled()
+  })
+
+  it('requires an app-specific password and does not use cookies for Junk failures', async () => {
+    const cookiesRequest = vi.spyOn(globalThis, 'fetch')
+    vi.mocked(ICloudAccountStore.prototype.get).mockResolvedValueOnce({ ...account, appPassword: '' })
+    const missing = await list('folder=junk')
+    expect(missing.status).toBe(400)
+    await expect(missing.json()).resolves.toEqual({ error: '查看垃圾邮件需要先配置应用专用密码。' })
+    expect(imap.open).not.toHaveBeenCalled()
+
+    imap.listJunk.mockRejectedValueOnce(new ICloudRemoteError(404, 'iCloud 垃圾邮件文件夹不可用。'))
+    expect((await list('folder=junk')).status).toBe(404)
+    imap.getJunkMessage.mockRejectedValueOnce(new ICloudRemoteError(409, 'iCloud 垃圾邮件文件夹已变化，请刷新列表后重试。'))
+    expect((await detail('42', 'folder=junk&uidValidity=908')).status).toBe(409)
+    expect(imap.listInbox).not.toHaveBeenCalled()
+    expect(cookiesRequest).not.toHaveBeenCalled()
+    expect(imap.close).toHaveBeenCalledTimes(2)
+  })
+})
 
 describe('iCloud account API validation', () => {
   beforeEach(() => {
