@@ -34,7 +34,8 @@ export function buildICloudEmailDocument(html: string, remoteImagesEnabled: bool
   forceLightEmailDocument(document)
   document.querySelectorAll('*').forEach((node) => {
     for (const attribute of [...node.attributes]) {
-      if (attribute.name.toLowerCase().startsWith('on') || attribute.name.toLowerCase() === 'srcdoc') {
+      if (attribute.name.toLowerCase().startsWith('on')
+        || ['srcdoc', 'data-omnimail-src'].includes(attribute.name.toLowerCase())) {
         node.removeAttribute(attribute.name)
       }
     }
@@ -58,7 +59,7 @@ export function buildICloudEmailDocument(html: string, remoteImagesEnabled: bool
     link.setAttribute('role', 'link')
     link.setAttribute('tabindex', '0')
   })
-  const policy = `default-src 'none'; img-src data: ${proxySource}; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'`
+  const policy = `default-src 'none'; img-src data:${remoteImagesEnabled ? ` ${proxySource}` : ''}; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'`
   const styles = `<style>
     :root { color-scheme: light; }
     html, body { box-sizing: border-box; width: 100% !important; max-width: 100% !important; overflow-x: hidden !important; }

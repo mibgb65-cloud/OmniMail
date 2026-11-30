@@ -21,6 +21,9 @@ export default defineConfig(async () => {
           },
           d1Databases: ['DB'],
           r2Buckets: ['MAIL_BUCKET'],
+          workflows: {
+            CLEANUP_WORKFLOW: { name: 'omni-mail-cleanup-test', className: 'OmniMailCleanupWorkflow' },
+          },
           queueProducers: {
             MAIL_QUEUE: { queueName: 'omnimail-mail' },
             NOTIFICATION_QUEUE: { queueName: 'omnimail-notifications' },

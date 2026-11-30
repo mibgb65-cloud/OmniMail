@@ -38,11 +38,14 @@ export function MailboxHeaderActions({
   onCompose,
 }: HeaderActionProps) {
   const activeMailboxes = mailboxes.filter((mailbox) => mailbox.isActive)
+  const archive = scope.type === 'mailbox' && mailboxes.some((mailbox) => mailbox.address === scope.value && mailbox.archiveOf)
   const address = scope.type === 'mailbox'
-    ? scope.value
-    : activeMailboxes.find((mailbox) => mailbox.isPrimary)?.address
+    ? archive ? '' : scope.value
+    : scope.type === 'category' ? ''
+      : activeMailboxes.find((mailbox) => mailbox.isPrimary)?.address
       || activeMailboxes[0]?.address
       || ''
+  const hasSender = scope.type === 'category' ? Boolean(activeMailboxes.length) : Boolean(address)
 
   async function copy() {
     if (!address) return
@@ -57,7 +60,7 @@ export function MailboxHeaderActions({
   return (
     <div className="list-header__actions">
       <button className="button button--primary compose-trigger" type="button"
-        onClick={onCompose} disabled={!canCompose || !address}
+        onClick={onCompose} disabled={!canCompose || !hasSender}
         aria-label={t('新建邮件')}
         data-tooltip={!canCompose ? t('当前账户没有发信权限。') : t('新建邮件')}>
         <SquarePen size={17} />

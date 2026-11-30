@@ -94,10 +94,10 @@ function Mailbox({
       setMailboxes(result.mailboxes)
       setMailboxesLoaded(true)
       setScope((current) => {
-        if (current.type === 'all') return current
+        if (current.type === 'all' || current.type === 'category') return current
         const active = result.mailboxes.filter((mailbox) => mailbox.isActive)
         const available = current.type === 'mailbox'
-          ? active.some((mailbox) => mailbox.address === current.value)
+          ? result.mailboxes.some((mailbox) => (mailbox.isActive || mailbox.archiveOf) && mailbox.address === current.value)
           : active.some((mailbox) => mailbox.domain === current.value)
         return available ? current : { type: 'all' }
       })

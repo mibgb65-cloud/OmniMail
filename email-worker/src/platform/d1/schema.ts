@@ -4,6 +4,7 @@ import {
   REQUIRED_MIGRATION,
   WRANGLER_MIGRATION_NAMES,
 } from './schema-migrations'
+import { DOMAIN_CLEANUP_MIGRATION } from './schema-migration-domain-cleanup'
 
 const schemaChecks = new WeakMap<D1Database, Promise<void>>()
 
@@ -104,7 +105,8 @@ function recordMigration(db: D1Database, migration: string): D1PreparedStatement
 
 async function ensureRequiredMigrations(db: D1Database): Promise<void> {
   try {
-    if (await appliedMigration(db, REQUIRED_MIGRATION)) return
+    // dev 曾先发布 0043 而未应用主线的 0038–0041，不能只凭最高编号跳过恢复。
+    if (await appliedMigration(db, REQUIRED_MIGRATION) && await appliedMigration(db, DOMAIN_CLEANUP_MIGRATION)) return
   } catch (error) {
     // 只有明确缺少迁移表才进入恢复；额度、权限和网络错误不能误当成需要建表。
     if (!(error instanceof Error) || !/no such table:\s*d1_migrations\b/i.test(error.message)) throw error

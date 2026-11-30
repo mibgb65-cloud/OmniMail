@@ -130,8 +130,11 @@ export async function requeueFailedOutbound(
       `UPDATE messages
         SET status = 'processing', processing_error = NULL, updated_at = unixepoch()
       WHERE id = ? AND status = 'failed'
-        AND (processing_error IS NULL OR processing_error NOT LIKE ?)`,
-  ).bind(messageId, `${DELIVERY_UNCERTAIN_PREFIX}%`).run()
+        AND (processing_error IS NULL OR processing_error NOT LIKE ?)
+        AND EXISTS (SELECT 1 FROM mailboxes mb WHERE mb.address = messages.mailbox_address
+          AND mb.user_id = ? AND mb.archive_of IS NULL AND mb.cleanup_job_id IS NULL AND mb.is_active = 1
+          AND (mb.expires_at IS NULL OR mb.expires_at > unixepoch()))`,
+  ).bind(messageId, `${DELIVERY_UNCERTAIN_PREFIX}%`, userId).run()
   if (!claimed.meta.changes) {
     return json({ error: '邮件已被其他请求重试，或其投递结果不确定，不能自动重发。' }, 409)
   }
@@ -164,8 +167,9 @@ export async function sendOutboundMessage(
   const storedIdempotencyKey = scopedIdempotencyKey(user.id, input.idempotencyKey)
   const existing = await env.DB.prepare(
     `SELECT id, status, provider_id, body_key FROM messages
-      WHERE client_request_id IN (?, ?) AND mailbox_address = ?`,
-  ).bind(storedIdempotencyKey, input.idempotencyKey, input.mailboxAddress).first<{
+      WHERE client_request_id IN (?, ?) AND mailbox_address = ?
+        AND EXISTS (SELECT 1 FROM mailboxes WHERE address = messages.mailbox_address AND user_id = ?)`,
+  ).bind(storedIdempotencyKey, input.idempotencyKey, input.mailboxAddress, user.id).first<{
     id: string
     status: string
     provider_id: string | null
@@ -260,10 +264,13 @@ export async function sendOutboundMessage(
         sender_name, sender_address, recipients_json, subject, preview, sent_at,
         body_key, size, quota_bytes, stored_bytes, attachment_count, has_html, is_read,
         client_request_id, delivery_status
-      ) VALUES (?, ?, 'outgoing', 'processing', 'sent', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?, 'queued')`,
+      ) VALUES (?, (SELECT address FROM mailboxes WHERE address = ? AND user_id = ? AND is_active = 1
+        AND archive_of IS NULL AND cleanup_job_id IS NULL AND (expires_at IS NULL OR expires_at > unixepoch())),
+        'outgoing', 'processing', 'sent', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?, 'queued')`,
     ).bind(
       outboundId,
       input.mailboxAddress,
+      user.id,
       input.inReplyTo || null,
       input.references || null,
       user.displayName,
@@ -311,8 +318,9 @@ export async function sendOutboundMessage(
   } catch {
     const duplicate = await env.DB.prepare(
       `SELECT id, status, provider_id FROM messages
-        WHERE client_request_id IN (?, ?) AND mailbox_address = ?`,
-    ).bind(storedIdempotencyKey, input.idempotencyKey, input.mailboxAddress).first<{
+        WHERE client_request_id IN (?, ?) AND mailbox_address = ?
+          AND EXISTS (SELECT 1 FROM mailboxes WHERE address = messages.mailbox_address AND user_id = ?)`,
+    ).bind(storedIdempotencyKey, input.idempotencyKey, input.mailboxAddress, user.id).first<{
       id: string
       status: string
       provider_id: string | null
@@ -360,6 +368,7 @@ type OutboundRecord = {
   client_request_id: string | null
   domain_is_active: number
   mailbox_is_hidden: number
+  mailbox_unavailable: number
   linux_do_mail_account: number
   qq_mail_account: number
 }
@@ -369,6 +378,8 @@ export async function deliverOutboundMessage(env: Env, job: OutboundJob): Promis
     `SELECT id, status, mailbox_address, sender_name, recipients_json, subject,
             body_key, in_reply_to, references_header, client_request_id,
             mb.is_hidden AS mailbox_is_hidden, mb.cleanup_job_id,
+            (mb.is_active = 0 OR mb.archive_of IS NOT NULL OR
+             (mb.expires_at IS NOT NULL AND mb.expires_at <= unixepoch())) AS mailbox_unavailable,
             EXISTS (
               SELECT 1 FROM linux_do_mail_accounts la
                WHERE la.username = messages.mailbox_address AND la.user_id = mb.user_id
@@ -386,10 +397,11 @@ export async function deliverOutboundMessage(env: Env, job: OutboundJob): Promis
             ) AS domain_is_active
        FROM messages
        JOIN mailboxes mb ON mb.address = messages.mailbox_address
-       WHERE id = ? AND direction = 'outgoing'`,
-  ).bind(job.messageId).first<OutboundRecord & { cleanup_job_id?: string }>()
+       WHERE id = ? AND direction = 'outgoing' AND mb.user_id = ?`,
+  ).bind(job.messageId, job.userId).first<OutboundRecord & { cleanup_job_id?: string }>()
   if (record?.cleanup_job_id) return
   if (!record || record.status === 'sent') return
+  if (record.mailbox_unavailable) throw new OutboundDeliveryError('Outbound mailbox is unavailable', false)
   const isLinuxDoMail = Boolean(record.mailbox_is_hidden && record.linux_do_mail_account)
   const isQqMail = Boolean(record.mailbox_is_hidden && record.qq_mail_account)
   if (record.mailbox_is_hidden && !isLinuxDoMail && !isQqMail) {

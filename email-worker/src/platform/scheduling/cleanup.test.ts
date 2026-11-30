@@ -72,6 +72,6 @@ describe('retention cleanup batches', () => {
     await expect(purgeMailboxMessagesBatch(
       env, 'user-1', 'alias@example.com',
     )).resolves.toBe(0)
-    expect(bindings).toContainEqual(['user-1', 'alias@example.com', 20])
+    expect(bindings).toContainEqual(['user-1', 'alias@example.com', null, null, null, '', 20])
   })
 })

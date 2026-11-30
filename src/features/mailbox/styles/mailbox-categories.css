@@ -1,0 +1,281 @@
+.mailbox-address-filters {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  margin: 10px 0 7px;
+}
+
+.mailbox-address-search {
+  display: flex;
+  min-width: 0;
+  min-height: 42px;
+  align-items: center;
+  gap: 9px;
+  padding-inline: 10px 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+
+.mailbox-address-search input {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.mailbox-address-search input::placeholder { color: var(--text-secondary); }
+.mailbox-address-search input::-webkit-search-cancel-button { appearance: none; }
+.mailbox-address-search:focus-within { border-color: var(--accent); outline: 1px solid var(--accent); }
+.mailbox-address-search > svg { flex-shrink: 0; }
+
+.mailbox-address-search button,
+.mailbox-filter-group button {
+  display: inline-grid;
+  min-width: 0;
+  width: auto;
+  min-height: 40px;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  gap: 0;
+  padding: 4px 3px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.mailbox-address-search button { min-width: 40px; }
+.mailbox-address-search button:hover,
+.mailbox-filter-group button:hover { background: var(--surface-hover); color: var(--text); }
+
+.mailbox-filter-group {
+  display: grid;
+  min-width: 0;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface-muted);
+}
+
+.mailbox-filter-group button[aria-pressed="true"] {
+  border-color: var(--line-strong);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 2px var(--line);
+  font-weight: 700;
+}
+
+.mailbox-address-search button:focus-visible,
+.mailbox-filter-group button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.mailbox-filter-group button:disabled { cursor: default; opacity: 0.55; }
+
+@media (max-width: 360px) {
+  .mailbox-filter-group:has(> :nth-child(4)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.2fr);
+  }
+}
+
+.mailbox-scope-empty {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  margin: 9px 0 4px;
+  padding: 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 11px;
+  color: var(--text-secondary);
+}
+
+.mailbox-scope-empty strong { color: var(--text); font-size: 13px; }
+.mailbox-scope-empty p { margin: 2px 0 0; font-size: 12px; line-height: 1.5; }
+.mailbox-scope-empty .button {
+  display: inline-flex;
+  width: auto;
+  min-height: 40px;
+  grid-column: 2;
+  justify-self: start;
+  border: 1px solid var(--line);
+  background: var(--surface-muted);
+}
+
+.mailbox-category-select {
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.mailbox-category-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.mailbox-category-note {
+  margin: 0;
+  color: var(--text-secondary);
+  line-height: 1.4;
+  font-size: 12px;
+}
+
+.mailbox-category-create {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.mailbox-create-label {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.mailbox-create-expiry {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface-muted);
+}
+
+.mailbox-create-expiry__toggle {
+  display: grid;
+  width: 100%;
+  min-height: 52px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.mailbox-create-expiry__toggle:hover:not(:disabled) { background: var(--surface-hover); }
+.mailbox-create-expiry__toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.mailbox-create-expiry__toggle:disabled { cursor: default; opacity: 0.55; }
+
+.mailbox-create-expiry__icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+
+.mailbox-create-expiry__copy { display: grid; gap: 2px; min-width: 0; }
+.mailbox-create-expiry__copy strong { font-size: 13px; font-weight: 650; line-height: 1.35; }
+.mailbox-create-expiry__copy > span { color: var(--text-secondary); font-size: 11px; line-height: 1.4; }
+
+.mailbox-create-expiry__thumb {
+  display: flex;
+  width: 34px;
+  height: 20px;
+  align-items: center;
+  padding: 2px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+
+.mailbox-create-expiry__thumb::after {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+
+.mailbox-create-expiry__toggle[aria-checked="true"] .mailbox-create-expiry__thumb {
+  justify-content: flex-end;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.mailbox-create-expiry__duration {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--line);
+}
+
+.mailbox-create-expiry__days {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-inline: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.mailbox-create-expiry__days:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mailbox-create-expiry__days input {
+  width: 46px;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.mailbox-create-expiry__duration small { color: var(--text-secondary); }
+.mailbox-create-expiry__duration small.is-error { color: var(--danger); }
+
+.mailbox-category-domain {
+  margin: 0;
+  padding: 8px 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.managed-mailbox__actions:has(.mailbox-category-select) { flex-wrap: wrap; }
+.managed-mailbox__actions .mailbox-category-select { flex: 0 1 auto; }
+.mailbox-lifecycle-section { display: grid; gap: 8px; padding: 8px 0; }
+.mailbox-lifecycle-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mailbox-expiry-controls { grid-column: 1 / -1; display: grid; gap: 6px; }
+.mailbox-expiry-controls input { width: 64px; }
+.mailbox-drag-handle { display: inline-flex; cursor: grab; padding: 8px 4px; }

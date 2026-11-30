@@ -12,6 +12,7 @@ import {
 } from './draft-policy'
 import { textPreview } from '../../app/handlers/mail'
 import { deleteStagedObjects, reserveStorage } from '../messages/message-storage'
+import type { MailboxCleanupGuard } from '../mailboxes/mailbox-availability'
 import {
   requeueFailedOutbound,
   scopedIdempotencyKey,
@@ -150,6 +151,7 @@ async function activeOwnedMailbox(
   const row = await env.DB.prepare(
     `SELECT 1 AS available FROM mailboxes
       WHERE address = ? AND user_id = ? AND is_active = 1 AND is_hidden = 0
+        AND (expires_at IS NULL OR expires_at > unixepoch())
         AND EXISTS (
           SELECT 1 FROM domains d WHERE d.name = ? AND d.is_active = 1
         )`,
@@ -159,8 +161,9 @@ async function activeOwnedMailbox(
 
 async function purgeDraftIds(env: Env, draftIds: string[]): Promise<void> {
   if (!draftIds.length) return
-  for (let offset = 0; offset < draftIds.length; offset += 100) {
-    await purgeDraftIdBatch(env, draftIds.slice(offset, offset + 100))
+  // 回收配额的语句绑定两次草稿 ID，限制每批大小以控制 D1 参数数。
+  for (let offset = 0; offset < draftIds.length; offset += 50) {
+    await purgeDraftIdBatch(env, draftIds.slice(offset, offset + 50))
   }
 }
 
@@ -280,11 +283,13 @@ export async function createDraft(
   }
   const id = crypto.randomUUID()
   const now = Date.now()
-  await env.DB.prepare(
+  const inserted = await env.DB.prepare(
     `INSERT INTO mail_drafts (
        id, user_id, mailbox_address, recipient_address, subject, body_text,
        created_at, updated_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+     ) SELECT ?, ?, ?, ?, ?, ?, ?, ?
+       WHERE EXISTS (SELECT 1 FROM mailboxes WHERE address = ? AND user_id = ?
+         AND is_active = 1 AND is_hidden = 0 AND (expires_at IS NULL OR expires_at > unixepoch()))`,
   ).bind(
     id,
     user.id,
@@ -294,7 +299,9 @@ export async function createDraft(
     draft.text,
     now,
     now,
+    draft.mailboxAddress, user.id,
   ).run()
+  if (!inserted.meta.changes) return json({ error: '发件邮箱不存在或已停用。' }, 404)
   const limits = await configuredDraftLimits(env.DB)
   await pruneUserDrafts(env, user.id, draftLimitForRole(limits, user.role))
   return getDraft(env, user, id)
@@ -315,10 +322,14 @@ export async function saveDraft(
   if (!await activeOwnedMailbox(env, user.id, draft.mailboxAddress)) {
     return json({ error: '发件邮箱不存在或已停用。' }, 404)
   }
-  await env.DB.prepare(
+  const saved = await env.DB.prepare(
     `UPDATE mail_drafts SET mailbox_address = ?, recipient_address = ?,
         subject = ?, body_text = ?, updated_at = ?
-      WHERE id = ? AND user_id = ?`,
+      WHERE id = ? AND user_id = ?
+        AND EXISTS (SELECT 1 FROM mailboxes WHERE address = mail_drafts.mailbox_address
+          AND user_id = mail_drafts.user_id AND is_hidden = 0 AND (expires_at IS NULL OR expires_at > unixepoch()))
+        AND EXISTS (SELECT 1 FROM mailboxes WHERE address = ? AND user_id = ?
+          AND is_active = 1 AND is_hidden = 0 AND (expires_at IS NULL OR expires_at > unixepoch()))`,
   ).bind(
     draft.mailboxAddress,
     draft.to,
@@ -327,7 +338,9 @@ export async function saveDraft(
     Date.now(),
     draftId,
     user.id,
+    draft.mailboxAddress, user.id,
   ).run()
+  if (!saved.meta.changes) return json({ error: '发件邮箱不存在或已停用。' }, 404)
   return getDraft(env, user, draftId)
 }
 
@@ -376,11 +389,14 @@ export async function uploadDraftAttachment(
         `INSERT INTO mail_draft_attachments (
            id, draft_id, filename, content_type, size, r2_key, created_at
          ) SELECT ?, ?, ?, ?, ?, ?, ?
-          WHERE (SELECT COUNT(*) FROM mail_draft_attachments WHERE draft_id = ?) < ?
+          WHERE EXISTS (SELECT 1 FROM mail_drafts d JOIN mailboxes m ON m.address = d.mailbox_address
+            WHERE d.id = ? AND d.user_id = ? AND m.user_id = d.user_id AND m.is_hidden = 0
+              AND (m.expires_at IS NULL OR m.expires_at > unixepoch()))
+            AND (SELECT COUNT(*) FROM mail_draft_attachments WHERE draft_id = ?) < ?
             AND (SELECT COALESCE(SUM(size), 0) FROM mail_draft_attachments
                   WHERE draft_id = ?) + ? <= ?`,
       ).bind(
-        id, draftId, filename, contentType, file.size, key, Date.now(),
+        id, draftId, filename, contentType, file.size, key, Date.now(), draftId, user.id,
         draftId, MAX_ATTACHMENTS, draftId, file.size, MAX_ATTACHMENT_TOTAL_BYTES,
       ),
       env.DB.prepare(
@@ -478,10 +494,15 @@ export async function purgeMailboxDrafts(
   env: Env,
   userId: string,
   mailboxAddress: string,
+  guard: MailboxCleanupGuard = {},
 ): Promise<void> {
   const { results } = await env.DB.prepare(
-    'SELECT id FROM mail_drafts WHERE user_id = ? AND mailbox_address = ?',
-  ).bind(userId, mailboxAddress).all<{ id: string }>()
+    `SELECT d.id FROM mail_drafts d JOIN mailboxes m ON m.address = d.mailbox_address
+      WHERE d.user_id = ? AND d.mailbox_address = ? AND m.user_id = d.user_id
+        AND m.is_hidden = 1 AND m.cleanup_job_id IS ?
+        AND (m.cleanup_job_id IS NOT NULL OR (m.expiry_claim IS ? AND (? IS NOT NULL OR m.generation = ?)))`,
+  ).bind(userId, mailboxAddress, guard.domainCleanupId ?? null, guard.expiryClaim ?? null,
+    guard.expiryClaim ?? null, guard.generation ?? '').all<{ id: string }>()
   await purgeDraftIds(env, results.map((draft) => draft.id))
 }
 

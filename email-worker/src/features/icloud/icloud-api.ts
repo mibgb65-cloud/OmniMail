@@ -11,6 +11,8 @@ import {
   publicICloudAccount,
 } from './icloud-store'
 import type { ICloudAccount, ICloudAlias } from './icloud-types'
+import { iCloudImapUint32 } from './icloud-imap-mailbox'
+import { imapClient, mailAccountId, mailFolder, withJunkImap } from './icloud-mail-request'
 import type { Env, SessionUser } from '../../app/types'
 
 function responseError(error: unknown): Response {
@@ -44,11 +46,6 @@ function deriveICloudEmail(info: { appleId: string; primaryEmail: string }): str
   if (validICloudEmail(info.appleId)) return info.appleId
   const local = info.appleId.split('@')[0]
   return local ? `${local}@icloud.com` : ''
-}
-
-async function imapClient(email: string, appPassword: string) {
-  const { ICloudImapClient } = await import('./icloud-imap')
-  return new ICloudImapClient(email, appPassword)
 }
 
 function privateJson(body: unknown): Response {
@@ -479,30 +476,37 @@ export async function listICloudInbox(
   request: Request,
 ): Promise<Response> {
   try {
-    const url = new URL(request.url)
-    const accountId = url.searchParams.get('accountId') || ''
-    const alias = (url.searchParams.get('alias') || '').trim().toLowerCase()
-    const query = (url.searchParams.get('q') || '').trim().slice(0, 120)
-    const limit = boundedInteger(url.searchParams.get('limit'), 20, 1, 50)
-    const days = boundedInteger(url.searchParams.get('days'), 7, 0, 365)
-    if (!accountId) throw new ICloudStoreError(400, '缺少 accountId。')
+    const params = new URL(request.url).searchParams
+    const folder = mailFolder(params)
+    const accountId = mailAccountId(params)
+    const alias = (params.get('alias') || '').trim().toLowerCase()
+    const rawQuery = params.get('q') || ''
+    const query = rawQuery.trim().slice(0, 120)
+    const limit = boundedInteger(params.get('limit'), 20, 1, 50)
+    const days = boundedInteger(params.get('days'), 7, 0, 365)
+    if ((alias && (alias.length > 254 || !/^[^\s@\x00-\x1f\x7f]+@[^\s@\x00-\x1f\x7f]+$/.test(alias)))
+      || /[\x00-\x1f\x7f]/.test(rawQuery)) {
+      throw new ICloudStoreError(400, 'iCloud 邮件搜索参数无效。')
+    }
     const store = new ICloudAccountStore(env, user.id)
     const account = await store.get(accountId)
+    if (folder === 'junk') {
+      const result = await withJunkImap(account, (client) => client.listJunk(limit, days, query, alias))
+      return privateJson({ ...result, method: 'imap' })
+    }
     let imapFailure = ''
     if (account.icloudEmail && account.appPassword) {
       let client: Awaited<ReturnType<typeof imapClient>> | undefined
       try {
         client = await imapClient(account.icloudEmail, account.appPassword)
         await client.open()
-        const messages = query
-          ? await client.searchInbox(query, alias, limit, days)
-          : alias
-            ? await client.findByRecipient(alias, limit, days)
-            : await client.listInbox(limit, days)
+        const messages = await client.listInbox(limit, days, query, alias)
         return privateJson({ messages, method: 'imap' })
       } catch (error) {
-        imapFailure = error instanceof Error ? error.message : String(error)
-        console.warn('iCloud IMAP failed; using Web fallback', { accountId, message: imapFailure })
+        imapFailure = error instanceof ICloudRemoteError ? error.message : '暂时无法读取 iCloud 邮件。'
+        console.warn('iCloud IMAP failed; using Web fallback', {
+          status: error instanceof ICloudRemoteError ? error.status : 502,
+        })
       } finally {
         await client?.close()
       }
@@ -541,9 +545,19 @@ export async function getICloudMessage(
   request: Request,
 ): Promise<Response> {
   try {
-    const accountId = new URL(request.url).searchParams.get('accountId') || ''
-    if (!accountId) throw new ICloudStoreError(400, '缺少 accountId。')
+    const params = new URL(request.url).searchParams
+    const folder = mailFolder(params)
+    const accountId = mailAccountId(params)
+    const versions = params.getAll('uidValidity')
+    const uidValidity = versions.length === 1 ? iCloudImapUint32(versions[0]) : null
+    if (folder === 'junk' ? !uidValidity || !iCloudImapUint32(uid) : versions.length > 0) {
+      throw new ICloudStoreError(400, '垃圾邮件的 UID 或文件夹版本无效。')
+    }
     const account = await new ICloudAccountStore(env, user.id).get(accountId)
+    if (uidValidity) {
+      const message = await withJunkImap(account, (client) => client.getJunkMessage(uid, uidValidity))
+      return privateJson({ message })
+    }
     if (!account.icloudEmail || !account.appPassword) {
       throw new ICloudStoreError(400, '读取完整邮件需要先配置应用专用密码。')
     }

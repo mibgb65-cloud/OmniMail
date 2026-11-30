@@ -1,7 +1,10 @@
+import type { MailboxCategory } from './admin'
+
 export type MailboxScope =
   | { type: 'all' }
   | { type: 'domain'; value: string }
   | { type: 'mailbox'; value: string }
+  | { type: 'category'; value: MailboxCategory }
 
 export interface MessageSummary {
   id: string

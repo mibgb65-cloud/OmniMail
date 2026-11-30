@@ -27,6 +27,7 @@ async function ownedMessage(
       JOIN mailboxes mb ON mb.address = m.mailbox_address
       WHERE m.id = ? AND mb.user_id = ?
         AND mb.is_active = 1 AND mb.is_hidden = 0
+        AND (mb.expires_at IS NULL OR mb.expires_at > unixepoch())
         AND EXISTS (
           SELECT 1 FROM domains d
            WHERE d.name = LOWER(SUBSTR(m.mailbox_address, INSTR(m.mailbox_address, '@') + 1))

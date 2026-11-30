@@ -147,7 +147,7 @@
   padding: 10px;
 }
 
-.mailbox-scope-list button {
+.mailbox-scope-list button:where(:not(.mailbox-address-filters *, .mailbox-scope-empty *)) {
   display: grid;
   width: 100%;
   min-height: 60px;
@@ -172,6 +172,16 @@
   background: var(--accent);
   color: var(--accent-contrast);
 }
+
+.mailbox-scope-list .mailbox-scope-overview.is-selected {
+  border: 1px solid var(--line-strong);
+  background: var(--surface-muted);
+  color: var(--text);
+}
+
+.mailbox-scope-list .mailbox-scope-overview.is-selected:hover { background: var(--surface-hover); }
+.mailbox-scope-list .mailbox-scope-overview.is-selected small { color: var(--text-secondary); }
+.mailbox-scope-overview.is-selected .scope-icon { border-color: var(--line); background: var(--surface); }
 
 .mailbox-scope-list button > span:nth-child(2) {
   display: grid;
@@ -261,6 +271,10 @@
 }
 
 .switcher-footer {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
   padding: 9px 10px;
   border-top: 1px solid var(--line);
 }
@@ -269,6 +283,7 @@
   display: flex;
   width: 100%;
   min-height: 44px;
+  min-width: 0;
   align-items: center;
   gap: 9px;
   padding: 0 11px;
@@ -299,10 +314,10 @@
   font-weight: 600;
 }
 
-.mailbox-add-form > div {
+.mailbox-add-address {
   display: grid;
   min-height: 46px;
-  grid-template-columns: auto minmax(70px, 1fr) auto minmax(120px, 1.3fr) auto;
+  grid-template-columns: minmax(70px, 1fr) auto minmax(120px, 1.3fr) auto;
   align-items: center;
   gap: 8px;
   padding: 4px 4px 4px 11px;
@@ -312,12 +327,12 @@
   color: var(--text-tertiary);
 }
 
-.mailbox-add-form > div:focus-within {
+.mailbox-add-address:focus-within {
   border-color: var(--line-strong);
   background: var(--surface);
 }
 
-.mailbox-add-form input {
+.mailbox-add-address > input {
   width: 100%;
   min-width: 0;
   height: 36px;

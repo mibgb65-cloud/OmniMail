@@ -91,7 +91,10 @@ function database(options: {
   }
 }
 
-const FINAL_MIGRATIONS = [
+const MAILBOX_CATEGORY_MIGRATION = '0042_mailbox_categories.sql'
+const LIFECYCLE_MIGRATION = '0043_mailbox_lifecycle.sql'
+const DOMAIN_MIGRATION = '0041_domain_mailbox_cleanup.sql'
+const MIGRATIONS_THROUGH_NOTIFICATIONS = [
   '0015_message_translations.sql',
   '0016_translation_permissions.sql',
   '0017_multiple_drafts.sql',
@@ -114,10 +117,15 @@ const FINAL_MIGRATIONS = [
   '0035_external_mail_indexes.sql',
   '0036_message_read_optimization.sql',
   '0037_mail_notification_versions.sql',
+]
+const MAIN_MIGRATIONS = [
+  ...MIGRATIONS_THROUGH_NOTIFICATIONS,
   '0038_telegram_notifications.sql',
   '0039_telegram_message_body.sql',
   '0040_telegram_rich_body.sql',
+  DOMAIN_MIGRATION,
 ]
+const FINAL_MIGRATIONS = [...MAIN_MIGRATIONS, MAILBOX_CATEGORY_MIGRATION, LIFECYCLE_MIGRATION]
 
 describe('D1 migration check', () => {
   it('keeps the Telegram recovery statements aligned with the migration file', () => {
@@ -131,7 +139,7 @@ describe('D1 migration check', () => {
   })
 
   it('uses the latest migration as the fast path once per binding', async () => {
-    const fixture = database({ applied: [...FINAL_MIGRATIONS, '0041_domain_mailbox_cleanup.sql'] })
+    const fixture = database({ applied: FINAL_MIGRATIONS })
     await ensureSchema(fixture.db)
     await ensureSchema(fixture.db)
 
@@ -139,41 +147,67 @@ describe('D1 migration check', () => {
     const checkedMigrations = fixture.prepare.mock.results
       .map(({ value }) => (value as MockStatement).bindings[0])
       .filter(Boolean)
-    expect(checkedMigrations).toEqual(['0041_domain_mailbox_cleanup.sql'])
+    expect(checkedMigrations).toEqual([LIFECYCLE_MIGRATION, DOMAIN_MIGRATION])
   })
 
   it('applies Telegram notifications 0038 to an existing 0037 installation', async () => {
-    const fixture = database({ applied: FINAL_MIGRATIONS.slice(0, -3) })
+    const fixture = database({ applied: MIGRATIONS_THROUGH_NOTIFICATIONS })
 
     await ensureSchema(fixture.db)
 
-    expect(fixture.batch).toHaveBeenCalledTimes(4)
+    expect(fixture.batch).toHaveBeenCalledTimes(6)
     expect(fixture.applied.has('0038_telegram_notifications.sql')).toBe(true)
     expect(fixture.applied.has('0039_telegram_message_body.sql')).toBe(true)
     expect(fixture.applied.has('0040_telegram_rich_body.sql')).toBe(true)
   })
 
   it('applies body opt-in 0039 to an existing 0038 installation', async () => {
-    const fixture = database({ applied: FINAL_MIGRATIONS.slice(0, -2) })
+    const fixture = database({ applied: MAIN_MIGRATIONS.slice(0, -3) })
     await ensureSchema(fixture.db)
-    expect(fixture.batch).toHaveBeenCalledTimes(3)
+    expect(fixture.batch).toHaveBeenCalledTimes(5)
     expect(fixture.applied.has('0039_telegram_message_body.sql')).toBe(true)
     expect(fixture.applied.has('0040_telegram_rich_body.sql')).toBe(true)
   })
 
   it('applies rich body 0040 to an existing 0039 installation', async () => {
-    const fixture = database({ applied: FINAL_MIGRATIONS.slice(0, -1) })
+    const fixture = database({ applied: MAIN_MIGRATIONS.slice(0, -2) })
     await ensureSchema(fixture.db)
-    expect(fixture.batch).toHaveBeenCalledTimes(2)
+    expect(fixture.batch).toHaveBeenCalledTimes(4)
     expect(fixture.applied.has('0040_telegram_rich_body.sql')).toBe(true)
   })
 
-  it('recovers from 0035 through read optimization and notification versions', async () => {
-    const fixture = database({ applied: FINAL_MIGRATIONS.slice(0, -5) })
+  it('backfills main migrations on a dev database already at 0043', async () => {
+    const fixture = database({ applied: [...MIGRATIONS_THROUGH_NOTIFICATIONS, MAILBOX_CATEGORY_MIGRATION, LIFECYCLE_MIGRATION] })
+    await ensureSchema(fixture.db)
+    expect(fixture.batch).toHaveBeenCalledTimes(4)
+    expect(fixture.applied.has(DOMAIN_MIGRATION)).toBe(true)
+  })
+
+  it('adds expiry and transfer support to an existing category installation', async () => {
+    const fixture = database({ applied: FINAL_MIGRATIONS.slice(0, -1) })
 
     await ensureSchema(fixture.db)
 
-    expect(fixture.batch).toHaveBeenCalledTimes(6)
+    expect(fixture.batch).toHaveBeenCalledOnce()
+    expect(fixture.applied.has(LIFECYCLE_MIGRATION)).toBe(true)
+  })
+
+  it('applies notification versions 0037 and categories to an existing 0036 installation', async () => {
+    const fixture = database({ applied: MIGRATIONS_THROUGH_NOTIFICATIONS.slice(0, -1) })
+
+    await ensureSchema(fixture.db)
+
+    expect(fixture.batch).toHaveBeenCalledTimes(7)
+    expect(fixture.applied.has('0037_mail_notification_versions.sql')).toBe(true)
+    expect(fixture.applied.has(MAILBOX_CATEGORY_MIGRATION)).toBe(true)
+  })
+
+  it('recovers from 0035 through read optimization and notification versions', async () => {
+    const fixture = database({ applied: MIGRATIONS_THROUGH_NOTIFICATIONS.slice(0, -2) })
+
+    await ensureSchema(fixture.db)
+
+    expect(fixture.batch).toHaveBeenCalledTimes(8)
     expect(fixture.applied.has('0032_netease_mail.sql')).toBe(false)
     expect(fixture.applied.has('0033_naver_mail_imap.sql')).toBe(true)
     expect(fixture.applied.has('0034_yandex_mail_imap.sql')).toBe(true)
@@ -185,12 +219,12 @@ describe('D1 migration check', () => {
 
   it('applies current migrations when a test database already recorded NetEase 0032', async () => {
     const fixture = database({
-      applied: [...FINAL_MIGRATIONS.slice(0, -5), '0032_netease_mail.sql'],
+      applied: [...MIGRATIONS_THROUGH_NOTIFICATIONS.slice(0, -2), '0032_netease_mail.sql'],
     })
 
     await ensureSchema(fixture.db)
 
-    expect(fixture.batch).toHaveBeenCalledTimes(6)
+    expect(fixture.batch).toHaveBeenCalledTimes(8)
     expect(fixture.applied.has('0032_netease_mail.sql')).toBe(true)
     expect(fixture.applied.has('0033_naver_mail_imap.sql')).toBe(true)
     expect(fixture.applied.has('0034_yandex_mail_imap.sql')).toBe(true)
@@ -201,10 +235,10 @@ describe('D1 migration check', () => {
   })
 
   it.each([
-    ['2026-07-29-p5-outbound-rate-limit-admin', 14, 27],
-    ['2026-08-01-p2-translation-permissions', 16, 25],
-    ['2026-08-03-p3-multiple-drafts', 17, 24],
-  ])('recovers legacy schema %s through migration 0040', async (
+    ['2026-07-29-p5-outbound-rate-limit-admin', 14, 29],
+    ['2026-08-01-p2-translation-permissions', 16, 27],
+    ['2026-08-03-p3-multiple-drafts', 17, 26],
+  ])('recovers legacy schema %s through migration 0043', async (
     legacyVersion,
     baseline,
     batchCount,
@@ -214,7 +248,7 @@ describe('D1 migration check', () => {
 
     expect(fixture.batch).toHaveBeenCalledTimes(batchCount)
     expect(fixture.batches[0]).toHaveLength(baseline + 1)
-    expect(fixture.applied.size).toBe(40)
+    expect(fixture.applied.size).toBe(42)
     expect(fixture.applied.has('0020_device_token_scopes.sql')).toBe(true)
     expect(fixture.applied.has('0021_icloud_accounts.sql')).toBe(true)
     expect(fixture.applied.has('0022_consistency_guards.sql')).toBe(true)
@@ -267,7 +301,7 @@ describe('D1 migration check', () => {
 
     await ensureSchema(fixture.db)
 
-    expect(fixture.applied.size).toBe(40)
+    expect(fixture.applied.size).toBe(42)
     expect(fixture.batches[0]).toHaveLength(18)
   })
 
@@ -285,7 +319,7 @@ describe('D1 migration check', () => {
 
   it('records an existing scopes column before applying the iCloud migration', async () => {
     const fixture = database({
-      applied: FINAL_MIGRATIONS.slice(0, -5),
+      applied: MIGRATIONS_THROUGH_NOTIFICATIONS.slice(0, -2),
       scopesPresent: true,
     })
 
@@ -296,17 +330,17 @@ describe('D1 migration check', () => {
     expect(fixture.prepare).not.toHaveBeenCalledWith(
       "ALTER TABLE device_sessions ADD COLUMN scopes TEXT NOT NULL DEFAULT '*'",
     )
-    expect(fixture.batch).toHaveBeenCalledTimes(6)
+    expect(fixture.batch).toHaveBeenCalledTimes(8)
   })
 
   it('accepts a concurrent migration completed by another isolate', async () => {
     const fixture = database({
       applied: FINAL_MIGRATIONS.slice(0, -1),
-      concurrentMigration: '0040_telegram_rich_body.sql',
+      concurrentMigration: LIFECYCLE_MIGRATION,
     })
 
     await expect(ensureSchema(fixture.db)).resolves.toBeUndefined()
-    expect(fixture.batch).toHaveBeenCalledTimes(2)
+    expect(fixture.batch).toHaveBeenCalledOnce()
   })
 
   it('drops a rejected cached check so the next request can retry', async () => {
@@ -315,8 +349,8 @@ describe('D1 migration check', () => {
       failBatchOnce: true,
     })
 
-    await expect(ensureSchema(fixture.db)).rejects.toThrow('0040_telegram_rich_body.sql')
+    await expect(ensureSchema(fixture.db)).rejects.toThrow(LIFECYCLE_MIGRATION)
     await expect(ensureSchema(fixture.db)).resolves.toBeUndefined()
-    expect(fixture.batch).toHaveBeenCalledTimes(3)
+    expect(fixture.batch).toHaveBeenCalledTimes(2)
   })
 })

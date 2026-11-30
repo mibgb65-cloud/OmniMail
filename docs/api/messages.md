@@ -33,19 +33,19 @@ curl --request GET \
   --header "Authorization: Bearer om_at_..."
 ```
 
-<!-- endpoint:GET /api/messages catalog:4a9a3a6e92c2 -->
+<!-- endpoint:GET /api/messages catalog:d9698f25a544 -->
 ## `GET /api/messages`
 
 **查询邮件列表 / Query messages**
 
-按文件夹、搜索词、邮箱或域名筛选，并使用不透明游标分页。
+按文件夹、搜索词、邮箱、域名或分类筛选，并使用不透明游标分页。分类不能与邮箱或域名同时使用。
 
-> Filter by folder, query, mailbox, or domain and paginate with an opaque cursor.
+> Filter by folder, query, mailbox, domain, or category and paginate with an opaque cursor. Category cannot be combined with mailbox or domain.
 
 | 项目 | 内容 |
 | --- | --- |
 | 认证 | 登录用户；支持 Session Cookie 或 Access Token |
-| 请求 | Query · folder, q?, mailbox?, domain?, limit=1..100?, cursor?, version? |
+| 请求 | Query · folder, q?, mailbox?, domain?, category? (daily\|temporary\|automation), limit=1..100?, cursor?, version? |
 | 成功响应 | 200 · { messages, counts, page, version, unchanged } |
 
 > 注意：翻页期间必须保持筛选参数不变；cursor 不能解析或修改。

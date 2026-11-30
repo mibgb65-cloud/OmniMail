@@ -43,7 +43,8 @@ async function list(environment: OmniMailEnv, query = `mailbox=${address}`, user
 let baseline: ListResult
 let baselineRows = 0
 beforeAll(async () => {
-  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS.filter(({ name }) => Number(name.slice(0, 4)) < 36))
+  // 让基线和优化后共用当前应用所需的列，仅将读取优化 0036 留到第二轮。
+  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS.filter(({ name }) => Number(name.slice(0, 4)) !== 36))
   for (const id of ['read-owner', 'read-other']) {
     await env.DB.prepare('INSERT INTO users (id,email,display_name,password_hash) VALUES (?,?,?,?)')
       .bind(id, `${id}@example.com`, id, 'test').run()

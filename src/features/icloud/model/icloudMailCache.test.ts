@@ -6,15 +6,15 @@ import {
   ICLOUD_INBOX_CACHE_MS,
   ICLOUD_MESSAGE_CACHE_MS,
   readICloudInboxCache,
-  readICloudMessageCache,
+  readICloudInboxMessageCache,
   resetICloudMailCache,
   writeICloudInboxCache,
-  writeICloudMessageCache,
+  writeICloudInboxMessageCache,
   type ICloudInboxScope,
 } from './icloudMailCache'
 
 const scope: ICloudInboxScope = {
-  userId: 'user-1', accountId: 'icloud-1', alias: '', query: '',
+  userId: 'user-1', accountId: 'icloud-1', folder: 'inbox', alias: '', query: '',
 }
 const unread: ICloudMessage = {
   id: '42', from: 'sender@example.com', to: 'alias@icloud.com', subject: 'Subject',
@@ -37,14 +37,14 @@ describe('iCloud in-memory mail cache', () => {
     const searchScope = { ...scope, query: 'subject' }
     writeICloudInboxCache(scope, { messages: [unread], method: 'imap' })
     writeICloudInboxCache(searchScope, { messages: [unread], method: 'imap' })
-    writeICloudMessageCache(scope.userId, scope.accountId, { ...unread, isRead: true })
+    writeICloudInboxMessageCache(scope.userId, scope.accountId, { ...unread, isRead: true })
 
     expect(readICloudInboxCache(scope)?.value.messages[0].isRead).toBe(true)
     expect(readICloudInboxCache(searchScope)?.value.messages[0].isRead).toBe(true)
   })
 
   it('allows a refreshed inbox to restore unread after the detail cache expires', () => {
-    writeICloudMessageCache(scope.userId, scope.accountId, { ...unread, isRead: true }, 1_000)
+    writeICloudInboxMessageCache(scope.userId, scope.accountId, { ...unread, isRead: true }, 1_000)
     writeICloudInboxCache(
       scope,
       { messages: [unread], method: 'imap' },
@@ -56,17 +56,30 @@ describe('iCloud in-memory mail cache', () => {
 
   it('isolates users and clears one account without affecting another', () => {
     writeICloudInboxCache(scope, { messages: [unread], method: 'imap' })
-    writeICloudMessageCache(scope.userId, scope.accountId, unread)
+    writeICloudInboxMessageCache(scope.userId, scope.accountId, unread)
     const other = { ...scope, accountId: 'icloud-2' }
     writeICloudInboxCache(other, { messages: [unread], method: 'imap' })
 
     clearICloudAccountCache(scope.userId, scope.accountId)
     expect(readICloudInboxCache(scope)).toBeNull()
-    expect(readICloudMessageCache(scope.userId, scope.accountId, unread.id)).toBeNull()
+    expect(readICloudInboxMessageCache(scope.userId, scope.accountId, unread.id)).toBeNull()
     expect(readICloudInboxCache(other)).not.toBeNull()
 
     activateICloudMailCacheUser('user-1')
     activateICloudMailCacheUser('user-2')
     expect(readICloudInboxCache(other)).toBeNull()
+  })
+
+  it('isolates Junk list and read marks from an inbox message with the same UID', () => {
+    const junkScope = { ...scope, folder: 'junk' as const }
+    const junk = { ...unread, subject: 'Junk subject' }
+    writeICloudInboxCache(scope, { messages: [unread], method: 'imap' })
+    writeICloudInboxCache(junkScope, { messages: [junk], method: 'imap', uidValidity: 90 })
+    writeICloudInboxMessageCache(scope.userId, scope.accountId, { ...unread, isRead: true })
+    const refreshed = writeICloudInboxCache(junkScope, { messages: [junk], method: 'imap', uidValidity: 91 })
+
+    expect(refreshed.messages).toEqual([junk])
+    expect(readICloudInboxCache(junkScope)?.value.uidValidity).toBe(91)
+    expect(readICloudInboxCache(scope)?.value.messages[0]).toMatchObject({ subject: 'Subject', isRead: true })
   })
 })
