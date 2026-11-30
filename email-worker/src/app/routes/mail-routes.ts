@@ -9,6 +9,8 @@ import { qqMailRoutes } from '../../features/qq-mail/qq-mail-routes'
 import { naverMailRoutes } from '../../features/naver-mail/naver-mail-routes'
 import { yandexMailRoutes } from '../../features/yandex-mail/yandex-mail-routes'
 import { addMailbox, deleteMailbox, listMailboxes, updateMailbox } from '../../features/mailboxes/mailbox-api'
+import { organizeMailboxes } from '../../features/mailboxes/mailbox-organize-api'
+import { createMailboxTransfer, listMailboxTransfers, resolveMailboxTransfer } from '../../features/mailboxes/mailbox-transfer-api'
 import { bulkUpdateMessages } from '../../features/messages/message-bulk-api'
 import { deleteMessage, getMessageAttachment, getMessageDetail, getRawMessage, previewMessageAttachment, updateMessage } from '../../features/messages/message-detail-api'
 import { listMessages } from '../../features/messages/message-list-api'
@@ -50,6 +52,15 @@ app.delete('/api/mailboxes/:address', (context) => (
     clientIp(context.req.raw.headers),
   )
 ))
+app.post('/api/mailboxes/organize', (c) => organizeMailboxes(c.env, c.get('user'), c.req.raw, clientIp(c.req.raw.headers)))
+app.get('/api/mailbox-transfers', async (c) => c.get('authKind') === 'cookie'
+  ? listMailboxTransfers(c.env, c.get('user')) : c.json({ error: '请先通过网页登录。' }, 403))
+app.post('/api/mailbox-transfers', async (c) => c.get('authKind') === 'cookie'
+  ? createMailboxTransfer(c.env, c.get('user'), c.req.raw, clientIp(c.req.raw.headers)) :
+    c.json({ error: '请先通过网页登录。' }, 403))
+app.patch('/api/mailbox-transfers/:id', async (c) => c.get('authKind') === 'cookie'
+  ? resolveMailboxTransfer(c.env, c.get('user'), c.req.param('id'), c.req.raw, clientIp(c.req.raw.headers)) :
+    c.json({ error: '请先通过网页登录。' }, 403))
 
 app.get('/api/messages', (context) => listMessages(context.env, context.get('user'), context.req.raw))
 app.get('/api/mail-notifications', (context) => (

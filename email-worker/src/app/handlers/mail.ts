@@ -2,6 +2,7 @@ import PostalMime from 'postal-mime'
 import { archiveIncomingMessage } from '../../features/messages/mail-archive'
 import { indexStoredMessage, messageSearchStatement } from '../../shared/mail/message-search'
 import { deleteStagedObjects, releaseStorage, reserveStorage } from '../../features/messages/message-storage'
+import { mailboxAddressIsArchive } from '../../features/mailboxes/mailbox-availability'
 import {
   deliverOutboundMessage,
   OutboundDeliveryError,
@@ -95,27 +96,29 @@ function referenceValue(value: unknown): string {
 export async function mailboxForRecipient(
   env: Env,
   recipient: string,
-): Promise<{ address: string; userId: string; deliveredTo: string | null } | null> {
+): Promise<{ address: string; userId: string; deliveredTo: string | null; generation: string } | null> {
   const exact = normalizeAddress(recipient)
+  if (mailboxAddressIsArchive(exact)) return null
   const base = baseMailboxAddress(recipient)
   const at = exact.lastIndexOf('@')
   const domain = at > 0 ? exact.slice(at + 1) : ''
   const row = await env.DB.prepare(
-    `SELECT mb.address, mb.user_id
+    `SELECT mb.address, mb.user_id, mb.generation,
+            (mb.expires_at IS NOT NULL AND mb.expires_at <= unixepoch()) AS expired
        FROM mailboxes mb
        JOIN users u ON u.id = mb.user_id
-      WHERE mb.is_active = 1
-        AND mb.is_hidden = 0
-        AND mb.address IN (?, ?)
-        AND u.status = 'active'
-        AND u.deleted_at IS NULL
+      WHERE mb.address IN (?, ?)
+        AND ((mb.is_active = 1 AND mb.is_hidden = 0 AND u.status = 'active' AND u.deleted_at IS NULL)
+          OR (mb.expires_at IS NOT NULL AND mb.expires_at <= unixepoch()))
         AND EXISTS (
           SELECT 1 FROM domains d WHERE d.name = ? AND d.is_active = 1
         )
       ORDER BY CASE WHEN mb.address = ? THEN 0 ELSE 1 END
       LIMIT 1`,
-  ).bind(exact, base, domain, exact).first<{ address: string; user_id: string }>()
-  if (row) return { address: row.address, userId: row.user_id, deliveredTo: null }
+  ).bind(exact, base, domain, exact).first<{ address: string; user_id: string; generation: string; expired: number }>()
+  if (row) return row.expired ? null : {
+    address: row.address, userId: row.user_id, deliveredTo: null, generation: row.generation ?? '',
+  }
 
   const ownerEmail = normalizeAddress(env.SUPER_ADMIN_EMAIL || '')
   if (!domain || !ownerEmail) return null
@@ -146,6 +149,7 @@ export async function mailboxForRecipient(
     address: UNASSIGNED_MAILBOX,
     userId: catchAllOwner.id,
     deliveredTo: exact,
+    generation: '',
   }
 }
 
@@ -193,7 +197,13 @@ export async function receiveEmail(message: ForwardableEmailMessage, env: Env): 
         id, mailbox_address, direction, status, folder, message_id,
         sender_address, delivered_to, recipients_json, subject, received_at,
         raw_key, size, quota_bytes, stored_bytes
-      ) VALUES (?, ?, 'incoming', 'processing', 'inbox', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) SELECT ?, ?, 'incoming', 'processing', 'inbox', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+         WHERE EXISTS (
+           SELECT 1 FROM mailboxes m JOIN users u ON u.id = m.user_id
+            WHERE m.address = ? AND m.user_id = ? AND m.generation = ? AND m.is_active = 1
+              AND (m.is_hidden = 0 OR m.address = ?) AND (m.expires_at IS NULL OR m.expires_at > unixepoch())
+              AND m.cleanup_job_id IS NULL AND u.status = 'active' AND u.deleted_at IS NULL
+         )`,
     ).bind(
       id,
       mailbox.address,
@@ -207,11 +217,16 @@ export async function receiveEmail(message: ForwardableEmailMessage, env: Env): 
       message.rawSize,
       quotaBytes,
       quotaBytes,
+      mailbox.address, mailbox.userId, mailbox.generation, UNASSIGNED_MAILBOX,
     ).run()
 
     if (!insertResult.meta.changes) {
       await env.MAIL_BUCKET.delete(rawKey)
       await releaseStorage(env.DB, mailbox.userId, quotaBytes)
+      // 归属、期限或启用状态改变时显式拒收，不能把来信交给不同的所有者。
+      const current = await mailboxForRecipient(env, message.to).catch(() => null)
+      if (current?.address !== mailbox.address || current.userId !== mailbox.userId
+        || current.generation !== mailbox.generation) message.setReject('Mailbox changed during delivery')
       return
     }
     inserted = true
@@ -240,9 +255,10 @@ export async function receiveEmail(message: ForwardableEmailMessage, env: Env): 
 
 export async function parseMessage(job: ParseJob, env: Env): Promise<void> {
   const record = await env.DB.prepare(
-    `SELECT m.*, mb.cleanup_job_id FROM messages m JOIN mailboxes mb ON mb.address = m.mailbox_address WHERE m.id = ?`,
-  ).bind(job.messageId).first<MessageRow & { cleanup_job_id?: string }>()
-  if (record?.cleanup_job_id) return
+    `SELECT m.* FROM messages m JOIN mailboxes mb ON mb.address = m.mailbox_address
+      WHERE m.id = ? AND mb.cleanup_job_id IS NULL
+        AND (mb.expires_at IS NULL OR mb.expires_at > unixepoch())`,
+  ).bind(job.messageId).first<MessageRow>()
   if (!record || record.status === 'ready' || record.status === 'sent') return
   if (!record.raw_key) throw new Error('Raw message key is missing')
 

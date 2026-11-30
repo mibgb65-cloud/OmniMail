@@ -87,6 +87,8 @@ export interface CleanupWorkflowParams {
     address: string
     userId: string
     requestedBy: string
+    expiryClaim?: string
+    generation?: string
   }
 }
 

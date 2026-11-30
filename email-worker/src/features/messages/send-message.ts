@@ -75,6 +75,7 @@ export async function sendMessage(
   const mailbox = await env.DB.prepare(
     `SELECT address FROM mailboxes
       WHERE address = ? AND user_id = ? AND is_active = 1 AND is_hidden = 0
+        AND (expires_at IS NULL OR expires_at > unixepoch())
         AND EXISTS (
           SELECT 1 FROM domains d WHERE d.name = ? AND d.is_active = 1
         )`,

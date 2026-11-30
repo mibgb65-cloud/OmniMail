@@ -151,7 +151,7 @@ describe('mailboxDomain', () => {
           bind() { return statement },
           first: async () => {
             if (sql.includes('FROM mailboxes WHERE address')) {
-              return { address: 'alias@example.com', is_primary: 0, is_active: 1 }
+              return { address: 'alias@example.com', is_primary: 0, is_active: 1, category: 'daily' }
             }
             if (sql.includes('FROM domains')) return { is_active: 1 }
             return null

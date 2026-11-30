@@ -16,6 +16,7 @@ import { BACKUP_RETENTION_RULES, purgeBackupObjectsPage } from '../../features/b
 import { backupIdentity, scopedBackupKey } from '../../features/backups/backup-scope'
 import { ensureSchema } from '../d1/schema'
 import { retentionValues } from '../../features/admin/settings/storage-policy'
+import { finishMailboxCleanup } from '../../features/mailboxes/mailbox-expiry'
 import type { CleanupWorkflowParams, Env } from '../../app/types'
 import { runDomainCleanupBatch } from '../../features/admin/domains/domain-cleanup-runner'
 import { cleanupJob, dispatchDomainCleanup } from '../../features/admin/domains/domain-cleanup-store'
@@ -110,30 +111,19 @@ export class OmniMailCleanupWorkflow extends WorkflowEntrypoint<Env, CleanupWork
     for (let index = 0; index < MAX_BATCHES_PER_PHASE; index += 1) {
       const count = await step.do(
         `Purge mailbox messages ${index + 1}`,
-        () => purgeMailboxMessagesBatch(this.env, mailbox.userId, mailbox.address),
+        () => purgeMailboxMessagesBatch(this.env, mailbox.userId, mailbox.address, mailbox),
       )
       if (count < CLEANUP_BATCH_SIZE) {
         await step.do(
           'Purge mailbox drafts',
-          () => purgeMailboxDrafts(this.env, mailbox.userId, mailbox.address),
+          () => purgeMailboxDrafts(this.env, mailbox.userId, mailbox.address, mailbox),
         )
-        await step.do('Delete mailbox record', async () => {
-          await this.env.DB.batch([
-            this.env.DB.prepare(
-              `DELETE FROM mailboxes
-                WHERE address = ? AND user_id = ? AND is_primary = 0 AND is_hidden = 1`,
-            ).bind(mailbox.address, mailbox.userId),
-            this.env.DB.prepare(
-              `INSERT INTO audit_logs (user_id, action, target_id, ip, detail_json)
-               VALUES ((SELECT id FROM users WHERE id = ?),
-                       'mailbox.delete', ?, 'workflow', '{"scheduledCleanup":true}')`,
-            ).bind(mailbox.requestedBy, mailbox.address),
-          ])
-        })
+        await step.do('Delete mailbox record', () => finishMailboxCleanup(this.env.DB, mailbox))
         return { pending: false, mailbox: mailbox.address }
       }
     }
 
+    if (mailbox.expiryClaim) return { pending: true, mailbox: mailbox.address }
     await step.do('Schedule mailbox cleanup continuation', async () => {
       if (!this.env.CLEANUP_WORKFLOW) throw new Error('CLEANUP_WORKFLOW is not configured')
       await this.env.CLEANUP_WORKFLOW.create({

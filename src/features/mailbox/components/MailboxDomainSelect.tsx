@@ -84,7 +84,7 @@ export function MailboxDomainSelect({
     const panel = root.current?.closest('.mailbox-switcher__panel')
     if (!panel || !trigger.current) return
     const focusable = [...panel.querySelectorAll<HTMLElement>(
-      'button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])',
+      'button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])',
     )]
     const index = focusable.indexOf(trigger.current)
     focusable[index + (backward ? -1 : 1)]?.focus()

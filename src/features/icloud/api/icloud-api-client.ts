@@ -1,4 +1,5 @@
 import type { ICloudAccount, ICloudAlias, ICloudHost, ICloudMessage } from '../../../shared/api/api-types'
+import type { ICloudInboxSnapshot, ICloudMailFolder, ICloudMessageLocation } from '../model/icloudMailCache'
 
 type Request = <T>(path: string, init?: RequestInit) => Promise<T>
 
@@ -66,20 +67,23 @@ export function createICloudApi(request: Request, jsonBody: (value: unknown) => 
       `/api/icloud/aliases/${encodeURIComponent(anonymousId)}`,
       { method: 'DELETE', body: jsonBody({ accountId }) },
     ),
-    iCloudInbox: (accountId: string, alias = '', query = '', signal?: AbortSignal) => {
+    iCloudInbox: (accountId: string, folder: ICloudMailFolder, alias: string, query: string, signal?: AbortSignal) => {
       const search = new URLSearchParams({ accountId, limit: '20', days: '7' })
+      if (folder === 'junk') search.set('folder', folder)
       if (alias) search.set('alias', alias)
       if (query) search.set('q', query)
-      return request<{ messages: ICloudMessage[]; method: 'imap' | 'web' }>(
-        `/api/icloud/inbox?${search}`,
+      return request<ICloudInboxSnapshot>(`/api/icloud/inbox?${search}`, { signal })
+    },
+    iCloudMessage: (accountId: string, uid: string, location: ICloudMessageLocation, signal?: AbortSignal) => {
+      const search = new URLSearchParams({ accountId })
+      if (location.folder === 'junk') {
+        search.set('folder', location.folder)
+        search.set('uidValidity', String(location.uidValidity))
+      }
+      return request<{ message: ICloudMessage }>(
+        `/api/icloud/inbox/${encodeURIComponent(uid)}?${search}`,
         { signal },
       )
     },
-    iCloudMessage: (accountId: string, uid: string, signal?: AbortSignal) => (
-      request<{ message: ICloudMessage }>(
-        `/api/icloud/inbox/${encodeURIComponent(uid)}?accountId=${encodeURIComponent(accountId)}`,
-        { signal },
-      )
-    ),
   }
 }

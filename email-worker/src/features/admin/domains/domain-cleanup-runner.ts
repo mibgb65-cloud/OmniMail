@@ -28,9 +28,10 @@ export async function runDomainCleanupBatch(env: Env, id: string, attempt: numbe
       env.DB.prepare('UPDATE domain_cleanup_items SET objects_captured = 1 WHERE job_id = ? AND address = ?').bind(id, item.address),
     ])
     await env.DB.prepare(`UPDATE domain_cleanup_jobs SET status = 'running', updated_at = unixepoch() WHERE id = ? AND attempt = ?`).bind(id, attempt).run()
-    const count = await purgeMailboxMessagesBatch(env, item.user_id, item.address)
+    const guard = { domainCleanupId: id }
+    const count = await purgeMailboxMessagesBatch(env, item.user_id, item.address, guard)
     if (count >= CLEANUP_BATCH_SIZE) return false
-    await purgeMailboxDrafts(env, item.user_id, item.address)
+    await purgeMailboxDrafts(env, item.user_id, item.address, guard)
     // 配额和对象待办由既有删除服务处理；最后一笔数据库操作可安全重复执行。
     await env.DB.batch([
       env.DB.prepare(`DELETE FROM mailboxes WHERE address = ? AND user_id = ? AND cleanup_job_id = ? AND is_primary = 0`).bind(item.address, item.user_id, id),

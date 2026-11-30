@@ -7,6 +7,7 @@ import { domainMailboxes } from '../src/features/admin/domains/domain-mailbox-ap
 import { domainCleanupStatus, previewDomainCleanup, retryDomainCleanup, submitDomainCleanup } from '../src/features/admin/domains/domain-cleanup-api'
 import { cleanupJob, recoverDomainCleanupDispatch } from '../src/features/admin/domains/domain-cleanup-store'
 import { runDomainCleanupBatch } from '../src/features/admin/domains/domain-cleanup-runner'
+import { purgeMailboxMessagesBatch } from '../src/platform/scheduling/cleanup'
 import { listMailboxes } from '../src/features/mailboxes/mailbox-api'
 import { parseMessage } from '../src/app/handlers/mail'
 import { deliverOutboundMessage } from '../src/features/outbound/outbound-message'
@@ -163,7 +164,7 @@ describe('域名与关联邮箱管理', () => {
     const bucket = { get: vi.fn(), put: vi.fn() }
     const environment = { ...f.environment, MAIL_BUCKET: bucket } as unknown as Env
     await parseMessage({ messageId: f.id }, environment)
-    await deliverOutboundMessage(environment, { messageId: f.id } as Parameters<typeof deliverOutboundMessage>[1])
+    await deliverOutboundMessage(environment, { messageId: f.id, userId: f.user.id } as Parameters<typeof deliverOutboundMessage>[1])
     expect(bucket.get).not.toHaveBeenCalled()
     expect(bucket.put).not.toHaveBeenCalled()
   })
@@ -196,6 +197,8 @@ describe('域名与关联邮箱管理', () => {
     const preview = await f.preview()
     expect(preview.summary).toMatchObject({ mailboxCount: 2, messageCount: 1, bytes: 107 })
     await f.submit(preview.jobId)
+    // 个人清理不能接管已被域名清理冻结的邮箱，即使同属一个账号。
+    expect(await purgeMailboxMessagesBatch(f.environment, f.id, f.address)).toBe(0)
     await finish(f.environment, preview.jobId)
     expect((await cleanupJob(f.environment, preview.jobId))?.status).toBe('completed')
     expect(await env.DB.prepare('SELECT storage_used_bytes FROM users WHERE id = ?').bind(f.id).first()).toEqual({ storage_used_bytes: 0 })

@@ -97,6 +97,16 @@ describe('iCloud account API', () => {
     await expect(response.json()).resolves.toEqual({ accounts: [] })
   })
 
+  it('denies Junk list and detail access for an account owned by someone else', async () => {
+    for (const path of [
+      '/api/icloud/inbox?accountId=icloud-account-1&folder=junk',
+      '/api/icloud/inbox/42?accountId=icloud-account-1&folder=junk&uidValidity=908',
+    ]) {
+      const response = await worker.fetch(request(path, otherToken), env, createExecutionContext())
+      expect(response.status).toBe(404)
+    }
+  })
+
   it('renames only an account owned by the authenticated user', async () => {
     const denied = await worker.fetch(
       patchRequest('/api/icloud/accounts/icloud-account-1', { name: 'Other name' }, otherToken),
