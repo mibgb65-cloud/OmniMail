@@ -20,12 +20,13 @@ const enabledFeatures: WorkspaceFeatures = {
   qqMailWorkspaceEnabled: true,
   naverMailWorkspaceEnabled: true,
   yandexMailWorkspaceEnabled: true,
+  customMailWorkspaceEnabled: true,
 }
 
 describe('Float 1.0 stable source contract', () => {
   it('freezes official source IDs, account states, and capability names', () => {
     expect(MAIL_SOURCE_IDS).toEqual([
-      'omnimail', 'icloud', 'linuxdo', 'gmail', 'microsoft', 'qq', 'naver', 'yandex',
+      'omnimail', 'icloud', 'linuxdo', 'gmail', 'microsoft', 'qq', 'naver', 'yandex', 'custom',
     ])
     expect(MAIL_SOURCE_ACCOUNT_STATUSES).toEqual(['active', 'syncing', 'error'])
     expect(MAIL_SOURCE_CAPABILITY_IDS).toEqual([
@@ -42,7 +43,9 @@ describe('Float 1.0 stable source contract', () => {
   })
 
   it('keeps notifications and deep links aligned with every official source', () => {
-    expect(NOTIFICATION_SOURCE_IDS).toEqual(MAIL_SOURCE_IDS)
+    expect(NOTIFICATION_SOURCE_IDS).toEqual(
+      MAIL_SOURCE_IDS.filter((source) => source !== 'custom'),
+    )
     for (const source of MAIL_SOURCE_IDS) {
       expect(notificationRoute({
         key: `${source}:account-1:message-1`, source,
@@ -62,6 +65,7 @@ describe('Float 1.0 stable source contract', () => {
       naver: '/api/naver-mail/accounts',
       yandex: '/api/yandex-mail/accounts',
       linuxdo: '/api/linux-do-mail/account',
+      custom: '/api/custom-mail/accounts',
     }
     for (const source of INDEXED_SOURCE_IDS) {
       const adapter = getIndexedSourceAdapter(source)

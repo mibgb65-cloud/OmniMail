@@ -73,6 +73,7 @@ describe('mail workspace entry settings', () => {
           qqMailWorkspaceEnabled: false,
           naverMailWorkspaceEnabled: false,
           yandexMailWorkspaceEnabled: false,
+          customMailWorkspaceEnabled: false,
         }),
       }),
       '127.0.0.1',
@@ -107,6 +108,7 @@ describe('mail workspace entry settings', () => {
           qqMailWorkspaceEnabled: true,
           naverMailWorkspaceEnabled: true,
           yandexMailWorkspaceEnabled: true,
+          customMailWorkspaceEnabled: true,
         }),
       }),
       '127.0.0.1',
@@ -121,6 +123,7 @@ describe('mail workspace entry settings', () => {
       qqMailWorkspaceEnabled: true,
       naverMailWorkspaceEnabled: true,
       yandexMailWorkspaceEnabled: true,
+      customMailWorkspaceEnabled: true,
     })
     expect(db.batch).toHaveBeenCalledOnce()
     expect(statements.some(({ bindings }) => (
@@ -143,6 +146,9 @@ describe('mail workspace entry settings', () => {
     ))).toBe(true)
     expect(statements.some(({ bindings }) => (
       bindings[0] === 'yandex_mail_workspace_enabled' && bindings[1] === '1'
+    ))).toBe(true)
+    expect(statements.some(({ bindings }) => (
+      bindings[0] === 'custom_mail_workspace_enabled' && bindings[1] === '1'
     ))).toBe(true)
   })
 })

@@ -40,6 +40,9 @@ beforeEach(async () => {
       } else if (!['icloud_accounts', 'linux_do_mail_accounts'].includes(table)) row.email = `${table}@example.com`
       if (table === 'naver_mail_accounts') row.naver_id = 'test'
       if (table === 'yandex_mail_accounts') row.yandex_login = 'test'
+      if (table === 'custom_mail_accounts') {
+        Object.assign(row, { username: 'custom@example.com', imap_host: 'imap.example.com', imap_port: 993, smtp_port: 0 })
+      }
       for (const field of columns) {
         row[field.column] = await encryptMailCredential(legacy, field.key, `test-value-${field.purpose}`, `${owner.id}:${id}:${field.purpose}`)
       }
@@ -50,10 +53,10 @@ beforeEach(async () => {
 })
 
 describe('真实 D1 邮箱密钥迁移', () => {
-  it('读取进度不会写入；分页处理全部 11 个字段，重试幂等且删除旧密钥后可解密', async () => {
+  it('读取进度不会写入；分页处理全部 13 个字段，重试幂等且删除旧密钥后可解密', async () => {
     const environment = mixed()
     const before = await mailCredentialMigrationStatus(environment)
-    expect(before).toMatchObject({ total: 11, migrated: 0, pending: 11 })
+    expect(before).toMatchObject({ total: 13, migrated: 0, pending: 13 })
     expect(await mailCredentialMigrationStatus(environment)).toEqual(before)
     const keyId = (await globalMailKeyId(environment))!
     let cursor: MigrationCursor | null = { field: 0, afterId: '' }
@@ -63,7 +66,7 @@ describe('真实 D1 邮箱密钥迁移', () => {
       expect(batch.failed).toBe(0)
       cursor = batch.cursor
     } while (cursor)
-    expect(await mailCredentialMigrationStatus(environment)).toMatchObject({ total: 11, migrated: 11, pending: 0 })
+    expect(await mailCredentialMigrationStatus(environment)).toMatchObject({ total: 13, migrated: 13, pending: 0 })
     expect((await migrateMailCredentialBatch(environment, keyId, { field: 0, afterId: '' })).scanned).toBe(0)
     for (const field of mailCredentialFields) {
       const { results } = await env.DB.prepare(`SELECT id, ${field.column} AS cipher, updated_at FROM ${field.table} WHERE ${field.column} <> ''`)
@@ -88,7 +91,7 @@ describe('真实 D1 邮箱密钥迁移', () => {
       cursor = batch.cursor
     } while (cursor)
     expect(failed).toBe(1)
-    expect(await mailCredentialMigrationStatus(environment)).toMatchObject({ migrated: 10, pending: 1 })
+    expect(await mailCredentialMigrationStatus(environment)).toMatchObject({ migrated: 12, pending: 1 })
     expect(await env.DB.prepare('SELECT app_password_cipher AS cipher FROM gmail_imap_accounts').first())
       .toEqual({ cipher: 'invalid-cipher' })
   })

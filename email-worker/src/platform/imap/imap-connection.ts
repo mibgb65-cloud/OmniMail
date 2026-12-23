@@ -78,6 +78,8 @@ class SocketReader {
   }
 }
 
+export type ImapSecurity = 'ssl' | 'starttls' | 'none'
+
 export class ImapConnection {
   private socket?: Socket
   private reader?: SocketReader
@@ -90,6 +92,7 @@ export class ImapConnection {
     private readonly serviceLabel: string,
     private readonly credentialHint: string,
     private readonly maximumLiteralBytes: number,
+    private readonly security: ImapSecurity = 'ssl',
   ) {}
 
   private abort(): void {
@@ -103,7 +106,11 @@ export class ImapConnection {
   private async connectAndGreet(): Promise<void> {
     this.socket = connect(
       { hostname: this.host, port: this.port },
-      { secureTransport: 'on', allowHalfOpen: false },
+      {
+        secureTransport: this.security === 'none' ? 'off'
+          : this.security === 'starttls' ? 'starttls' : 'on',
+        allowHalfOpen: false,
+      },
     )
     await withTimeout(
       this.socket.opened,
@@ -122,6 +129,21 @@ export class ImapConnection {
     if (!greeting.startsWith('* OK')) {
       throw new ImapConnectionError(502, `${this.serviceLabel} 服务未就绪。`, true)
     }
+    if (this.security === 'starttls') await this.upgradeStartTls()
+  }
+
+  private async upgradeStartTls(): Promise<void> {
+    if (!this.socket) throw new ImapConnectionError(500, 'IMAP 尚未连接。', true)
+    await this.command('STARTTLS')
+    let upgraded: Socket
+    try {
+      upgraded = this.socket.startTls()
+    } catch {
+      throw new ImapConnectionError(502, `${this.serviceLabel} STARTTLS 升级失败。`, true)
+    }
+    this.socket = upgraded
+    this.reader = new SocketReader(upgraded.readable.getReader())
+    this.writer = upgraded.writable.getWriter()
   }
 
   async open(username: string, password: string): Promise<void> {

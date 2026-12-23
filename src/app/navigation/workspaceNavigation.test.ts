@@ -80,6 +80,7 @@ describe('workspace routes', () => {
       qqMailWorkspaceEnabled: false,
       naverMailWorkspaceEnabled: false,
       yandexMailWorkspaceEnabled: false,
+      customMailWorkspaceEnabled: false,
     }
     expect(workspaceRoute('/icloud', 'user', disabled)).toMatchObject({
       kind: 'folder', folder: 'inbox', path: '/mail/inbox',
@@ -102,6 +103,9 @@ describe('workspace routes', () => {
     expect(workspaceRoute('/yandex-mail', 'user', disabled)).toMatchObject({
       kind: 'folder', folder: 'inbox', path: '/mail/inbox',
     })
+    expect(workspaceRoute('/custom-mail', 'user', disabled)).toMatchObject({
+      kind: 'folder', folder: 'inbox', path: '/mail/inbox',
+    })
     expect(workspaceRoute('/naver-mail', 'user', {
       ...disabled,
       naverMailWorkspaceEnabled: true,
@@ -110,5 +114,9 @@ describe('workspace routes', () => {
       ...disabled,
       yandexMailWorkspaceEnabled: true,
     })).toMatchObject({ kind: 'admin', view: 'yandex-mail' })
+    expect(workspaceRoute('/custom-mail', 'user', {
+      ...disabled,
+      customMailWorkspaceEnabled: true,
+    })).toMatchObject({ kind: 'admin', view: 'custom-mail' })
   })
 })

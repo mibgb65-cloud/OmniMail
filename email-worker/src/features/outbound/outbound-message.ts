@@ -30,7 +30,7 @@ export type OutboundMessage = {
   attachmentUploads?: OutboundAttachmentUpload[]
   draftId?: string
   auditAction: 'message.reply' | 'message.send' | 'linuxdo_mail.message.send'
-    | 'qq_mail.message.send'
+    | 'qq_mail.message.send' | 'custom_mail.message.send'
   auditDetail: Record<string, unknown>
   rateLimitMaximums?: { minuteLimit?: number; dayLimit?: number }
 }
@@ -371,6 +371,63 @@ type OutboundRecord = {
   mailbox_unavailable: number
   linux_do_mail_account: number
   qq_mail_account: number
+  custom_mail_account: number
+}
+
+type ExternalAccountDelivery = {
+  userId: string
+  mailboxAddress: string
+  recipients: string[]
+  subject: string
+  text: string
+  html: string
+  attachments: Array<{ filename: string; contentType: string; content: string }>
+  inReplyTo?: string
+  references?: string
+}
+
+// 外部邮箱账号（QQ / 自定义 / Linux DO）各自通过专属 SMTP 发出，且只支持单个收件人。
+async function deliverWithExternalAccount(
+  env: Env,
+  kind: 'qq' | 'custom' | 'linuxdo',
+  delivery: ExternalAccountDelivery,
+): Promise<string> {
+  const { recipients, ...message } = delivery
+  if (recipients.length !== 1) {
+    const label = kind === 'qq' ? 'QQ Mail' : kind === 'custom' ? 'Custom Mail' : 'Linux DO Mail'
+    throw new OutboundDeliveryError(`${label} requires exactly one recipient`, false)
+  }
+  const single = { ...message, recipient: recipients[0] }
+  try {
+    if (kind === 'qq') {
+      const { deliverWithQqMail } = await import('../qq-mail/qq-mail-outbound-provider')
+      return await deliverWithQqMail(env, single)
+    }
+    if (kind === 'custom') {
+      const { deliverWithCustomMail } = await import('../custom-mail/custom-mail-outbound-provider')
+      return await deliverWithCustomMail(env, single)
+    }
+    const { deliverWithLinuxDoMail } = await import('../linux-do-mail/linux-do-mail-outbound-provider')
+    return await deliverWithLinuxDoMail(env, {
+      userId: single.userId,
+      mailboxAddress: single.mailboxAddress,
+      recipient: single.recipient,
+      subject: single.subject,
+      text: single.text,
+      html: single.html,
+      attachments: single.attachments,
+    })
+  } catch (error) {
+    if (error instanceof Error && 'deliveryUncertain' in error && 'retryable' in error) {
+      const failure = error as Error & { deliveryUncertain: boolean; retryable: boolean }
+      throw new OutboundDeliveryError(
+        failure.deliveryUncertain ? `${DELIVERY_UNCERTAIN_PREFIX}${failure.message}` : failure.message,
+        failure.retryable,
+        failure.deliveryUncertain,
+      )
+    }
+    throw error
+  }
 }
 
 export async function deliverOutboundMessage(env: Env, job: OutboundJob): Promise<void> {
@@ -390,6 +447,11 @@ export async function deliverOutboundMessage(env: Env, job: OutboundJob): Promis
                WHERE qi.email = messages.mailbox_address AND qa.user_id = mb.user_id
             ) AS qq_mail_account,
             EXISTS (
+              SELECT 1 FROM custom_mail_accounts ca
+               WHERE ca.email = messages.mailbox_address AND ca.user_id = mb.user_id
+                 AND ca.smtp_host != ''
+            ) AS custom_mail_account,
+            EXISTS (
               SELECT 1 FROM domains d
                WHERE d.name = LOWER(SUBSTR(messages.mailbox_address,
                  INSTR(messages.mailbox_address, '@') + 1))
@@ -404,7 +466,8 @@ export async function deliverOutboundMessage(env: Env, job: OutboundJob): Promis
   if (record.mailbox_unavailable) throw new OutboundDeliveryError('Outbound mailbox is unavailable', false)
   const isLinuxDoMail = Boolean(record.mailbox_is_hidden && record.linux_do_mail_account)
   const isQqMail = Boolean(record.mailbox_is_hidden && record.qq_mail_account)
-  if (record.mailbox_is_hidden && !isLinuxDoMail && !isQqMail) {
+  const isCustomMail = Boolean(record.mailbox_is_hidden && record.custom_mail_account)
+  if (record.mailbox_is_hidden && !isLinuxDoMail && !isQqMail && !isCustomMail) {
     throw new OutboundDeliveryError('External mailbox account is disconnected', false)
   }
   if (!record.mailbox_is_hidden && !record.domain_is_active) {
@@ -474,64 +537,19 @@ export async function deliverOutboundMessage(env: Env, job: OutboundJob): Promis
     idempotencyKey: record.client_request_id, headers, attachments,
   }
   let providerId = ''
-  if (isQqMail) {
-    if (recipients.length !== 1) {
-      throw new OutboundDeliveryError('QQ Mail requires exactly one recipient', false)
-    }
-    const { deliverWithQqMail, QqMailOutboundError } = await import(
-      '../qq-mail/qq-mail-outbound-provider'
-    )
-    try {
-      providerId = await deliverWithQqMail(env, {
-        userId: job.userId,
-        mailboxAddress: record.mailbox_address,
-        recipient: recipients[0],
-        subject: payload.subject,
-        text: payload.text,
-        html: payload.html,
-        attachments,
-        inReplyTo: record.in_reply_to || undefined,
-        references: record.references_header || undefined,
-      })
-    } catch (error) {
-      if (error instanceof QqMailOutboundError) {
-        throw new OutboundDeliveryError(
-          error.deliveryUncertain ? `${DELIVERY_UNCERTAIN_PREFIX}${error.message}` : error.message,
-          error.retryable,
-          error.deliveryUncertain,
-        )
-      }
-      throw error
-    }
-  } else if (isLinuxDoMail) {
-    if (recipients.length !== 1) {
-      throw new OutboundDeliveryError('Linux DO Mail requires exactly one recipient', false)
-    }
-    const { deliverWithLinuxDoMail, LinuxDoMailOutboundError } = await import(
-      '../linux-do-mail/linux-do-mail-outbound-provider'
-    )
-    try {
-      providerId = await deliverWithLinuxDoMail(env, {
-        userId: job.userId,
-        mailboxAddress: record.mailbox_address,
-        recipient: recipients[0],
-        subject: payload.subject,
-        text: payload.text,
-        html: payload.html,
-        attachments,
-      })
-    } catch (error) {
-      if (error instanceof LinuxDoMailOutboundError) {
-        throw new OutboundDeliveryError(
-          error.deliveryUncertain
-            ? `${DELIVERY_UNCERTAIN_PREFIX}${error.message}`
-            : error.message,
-          error.retryable,
-          error.deliveryUncertain,
-        )
-      }
-      throw error
-    }
+  const external = isQqMail ? 'qq' : isCustomMail ? 'custom' : isLinuxDoMail ? 'linuxdo' : ''
+  if (external) {
+    providerId = await deliverWithExternalAccount(env, external, {
+      userId: job.userId,
+      mailboxAddress: record.mailbox_address,
+      recipients,
+      subject: payload.subject,
+      text: payload.text,
+      html: payload.html,
+      attachments,
+      inReplyTo: record.in_reply_to || undefined,
+      references: record.references_header || undefined,
+    })
   } else if (provider?.provider === 'sendflare') {
     providerId = await deliverWithSendflare(provider, payload)
   } else if (provider) {

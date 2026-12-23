@@ -11,6 +11,7 @@ const sourceMarks: Record<MailSourceId, string> = {
   qq: 'QQ',
   naver: 'N',
   yandex: 'Y',
+  custom: 'CM',
 }
 
 const sourceLabels: Record<MailSourceId, string> = {
@@ -22,6 +23,7 @@ const sourceLabels: Record<MailSourceId, string> = {
   qq: 'QQ',
   naver: 'NAVER',
   yandex: 'Yandex',
+  custom: '自定义邮箱',
 }
 
 export function PanelInboxSourceNav({ sources, value, onChange }: {

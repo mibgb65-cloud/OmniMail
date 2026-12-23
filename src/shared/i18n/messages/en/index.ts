@@ -9,6 +9,7 @@ import { enGmail } from './gmail'
 import { enICloud } from './icloud'
 import { enInvites } from './invites'
 import { enLinuxDoMail } from './linux-do-mail'
+import { enCustomMail } from './custom-mail'
 import { enMailFeatures } from './mail-features'
 import { enMailWorkspaces } from './mail-workspaces'
 import { enMicrosoft } from './microsoft'
@@ -40,6 +41,7 @@ export const englishTranslations: Record<string, string> = {
   ...enTelegram,
   ...enICloud,
   ...enLinuxDoMail,
+  ...enCustomMail,
   ...enGmail,
   ...enMicrosoft,
   ...enNaverMail,

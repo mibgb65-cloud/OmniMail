@@ -103,6 +103,9 @@ describe('device token scopes', () => {
       ['/api/linux-do-mail/inbox', 'GET'],
       ['/api/linux-do-mail/sent', 'GET'],
       ['/api/linux-do-mail/messages', 'POST'],
+      ['/api/custom-mail/accounts', 'GET'],
+      ['/api/custom-mail/accounts/custom-1/inbox', 'GET'],
+      ['/api/custom-mail/accounts/custom-1/messages', 'POST'],
     ]
     for (const [path, method] of denied) {
       await expect(deviceScopesAllow(
@@ -191,6 +194,11 @@ describe('device token scopes', () => {
       '/api/linux-do-mail/inbox/42',
       '/api/linux-do-mail/sent',
       '/api/linux-do-mail/sent/message-1',
+      '/api/custom-mail/accounts',
+      '/api/custom-mail/accounts/custom-1/inbox?q=code',
+      '/api/custom-mail/accounts/custom-1/inbox/42',
+      '/api/custom-mail/accounts/custom-1/sent',
+      '/api/custom-mail/accounts/custom-1/sent/message-1',
     ]
     for (const path of indexedReadPaths) {
       await expect(deviceScopesAllow(
@@ -212,6 +220,7 @@ describe('device token scopes', () => {
       ['/api/yandex-mail/accounts/yandex-1/messages/message-1/attachments/part-1', 'GET'],
       ['/api/qq-mail/accounts/qq-1/messages', 'POST'],
       ['/api/linux-do-mail/messages', 'POST'],
+      ['/api/custom-mail/accounts/custom-1/messages', 'POST'],
     ]
     for (const [path, method] of indexedReadingCapabilities) {
       await expect(deviceScopesAllow(
@@ -241,6 +250,11 @@ describe('device token scopes', () => {
       ['/api/linux-do-mail/account', 'DELETE'],
       ['/api/linux-do-mail/account/verify', 'POST'],
       ['/api/linux-do-mail/account/credential', 'PUT'],
+      ['/api/custom-mail/accounts', 'POST'],
+      ['/api/custom-mail/accounts/custom-1', 'PATCH'],
+      ['/api/custom-mail/accounts/custom-1', 'DELETE'],
+      ['/api/custom-mail/accounts/custom-1/verify', 'POST'],
+      ['/api/custom-mail/accounts/custom-1/credential', 'PUT'],
     ]
     for (const [path, method] of indexedWrites) {
       await expect(deviceScopesAllow(

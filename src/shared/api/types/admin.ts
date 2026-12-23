@@ -136,6 +136,7 @@ export type AuditCategory =
   | 'microsoft'
   | 'qq-mail'
   | 'linuxdo-mail'
+  | 'custom-mail'
   | 'system'
 
 export interface AuditLog {

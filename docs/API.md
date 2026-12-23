@@ -339,8 +339,8 @@ Worker 同时验证请求 Origin、客户端 ID、精确回调地址、PKCE、�
 成功后返回与设备令牌接口相同的 Access Token、轮换 Refresh Token 和用户信息。
 扩展令牌只包含实际界面使用的最小 Scope：普通邮箱域名、地址创建、收件、精确已读、附件、
 草稿、发信和回复，iCloud 账号公开元数据、隐藏地址读取/创建和来信读取，以及 Linux DO、
-Gmail、Microsoft、QQ、NAVER 与 Yandex 账号公开元数据、邮件列表、正文和附件读取；QQ、
-Linux DO 另按来源开放发信，Microsoft 提供文件夹读取。`messages:mark-read` 只接受请求体恰好
+Gmail、Microsoft、QQ、NAVER、Yandex 与自定义邮箱账号公开元数据、邮件列表、正文和附件读取；QQ、
+Linux DO 另按来源开放发信，自定义邮箱复用通用 `messages:send` 发信，Microsoft 提供文件夹读取。`messages:mark-read` 只接受请求体恰好
 为 `{ "isRead": true }` 的普通邮件更新；第三方账号连接/修改、删除、原文下载及账户设置接口返回 `403`。从旧版 Float 升级时，
 原 Refresh Token 保留旧 Scope，用户必须在网站明确确认一次扩展升级授权，服务端不会
 在刷新时静默扩大权限。
@@ -776,7 +776,7 @@ Workers Builds 根据分支变更重新部署。
 
 仓库内的 [完整 Markdown API 参考](api/README.md) 使用同一个 Catalog 数据源，按以下
 13 个分类拆分：系统与公开入口、认证与账户、域名与邮箱地址、邮件、草稿与附件、
-iCloud 隐藏邮箱、Gmail 聚合收件箱、Microsoft 邮箱、QQ 邮箱、Linux DO 邮箱、管理员运营与邮件、管理员用户与访问、管理员设置与备份。离线阅读、
+iCloud 隐藏邮箱、Gmail 聚合收件箱、Microsoft 邮箱、QQ 邮箱、Linux DO 邮箱、自定义邮箱、管理员运营与邮件、管理员用户与访问、管理员设置与备份。离线阅读、
 代码审查或生成外部知识库时应从该索引进入。
 
 修改 `src/features/api-guide/model/apiCatalog*.ts` 后运行：

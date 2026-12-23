@@ -44,6 +44,7 @@ export const extensionScopes = [
   'naver-mail:attachments:read', 'naver-mail:sync',
   'yandex-mail:attachments:read', 'yandex-mail:sync',
   'linuxdo-mail:messages:send',
+  'custom-mail:accounts:read', 'custom-mail:messages:read',
 ]
 
 export const iCloudAccounts = [{

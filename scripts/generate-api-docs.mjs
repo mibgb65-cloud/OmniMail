@@ -18,6 +18,7 @@ const groupFiles = {
   naverMail: 'naver-mail.md',
   yandexMail: 'yandex-mail.md',
   linuxdoMail: 'linux-do-mail.md',
+  customMail: 'custom-mail.md',
   adminOperations: 'admin-operations.md',
   adminAccess: 'admin-access.md',
   adminSettings: 'admin-settings.md',

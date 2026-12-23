@@ -9,7 +9,7 @@ export interface OutboundJob {
   userId: string
   ip: string
   auditAction: 'message.reply' | 'message.send' | 'linuxdo_mail.message.send'
-    | 'qq_mail.message.send'
+    | 'qq_mail.message.send' | 'custom_mail.message.send'
   auditDetail: Record<string, unknown>
 }
 
@@ -123,6 +123,7 @@ export interface Env {
   MICROSOFT_MAIL_ENABLED?: string
   QQ_MAIL_CREDENTIALS_KEY?: string
   QQ_MAIL_IMAP_ENABLED?: string
+  CUSTOM_MAIL_CREDENTIALS_KEY?: string
   NAVER_MAIL_CREDENTIALS_KEY?: string
   YANDEX_MAIL_CREDENTIALS_KEY?: string
   TELEGRAM_BOT_TOKEN?: string

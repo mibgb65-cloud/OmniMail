@@ -49,6 +49,7 @@ import type {
 import type { ExtensionAuthorizationRequest } from '../../features/extension-authorization/model/extensionAuthorization'
 import { createICloudApi } from '../../features/icloud/api/icloud-api-client'
 import { createLinuxDoMailApi } from '../../features/linux-do-mail/api/linux-do-mail-api-client'
+import { createCustomMailApi } from '../../features/custom-mail/api/custom-mail-api-client'
 import { createGmailApi } from '../../features/gmail/api/gmail-api-client'
 import { createMicrosoftApi } from '../../features/microsoft/api/microsoft-api-client'
 import { createQqMailApi } from '../../features/qq-mail/api/qq-mail-api-client'
@@ -182,6 +183,7 @@ export const api = {
     qqMailWorkspaceEnabled: boolean
     naverMailWorkspaceEnabled: boolean
     yandexMailWorkspaceEnabled: boolean
+    customMailWorkspaceEnabled: boolean
   }) => request<{
     iCloudWorkspaceEnabled: boolean
     linuxDoMailWorkspaceEnabled: boolean
@@ -190,6 +192,7 @@ export const api = {
     qqMailWorkspaceEnabled: boolean
     naverMailWorkspaceEnabled: boolean
     yandexMailWorkspaceEnabled: boolean
+    customMailWorkspaceEnabled: boolean
   }>('/api/admin/settings/mail-workspaces', {
     method: 'PATCH',
     body: jsonBody(settings),
@@ -455,6 +458,7 @@ export const api = {
   ...createMailApi(request, jsonBody, API_ORIGIN),
   ...createICloudApi(request, jsonBody),
   ...createLinuxDoMailApi(request, jsonBody),
+  ...createCustomMailApi(request, jsonBody),
   ...createGmailApi(request, jsonBody),
   ...createMicrosoftApi(request, jsonBody),
   ...createQqMailApi(request, jsonBody),

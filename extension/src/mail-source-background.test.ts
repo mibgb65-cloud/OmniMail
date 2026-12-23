@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { AppConfig } from '../../src/shared/api/api-types'
 import {
+  CUSTOM_MAIL_SOURCE_SCOPES,
   discoverMailSources,
   getIndexedSourceMessage,
   indexedSourceAttachmentPath,
+  hasIndexedSourceScopes,
   INDEXED_SOURCE_SCOPES,
   LINUX_DO_SOURCE_SCOPES,
   listIndexedSourceMessages,
@@ -136,6 +138,64 @@ describe('Float mail source background adapters', () => {
       source: 'linuxdo', accountId: 'linuxdo-1', id: 'sent-1', folder: 'sent',
     })
     expect(detail.message).toMatchObject({ id: 'sent-1', body: '246810' })
+  })
+
+  it('keeps existing authorizations valid without the newer custom-mail scopes', async () => {
+    // 老版本扩展授权里没有 custom-mail:* 两个 scope，升级后不应整体失效。
+    expect(hasIndexedSourceScopes([...INDEXED_SOURCE_SCOPES])).toBe(true)
+    expect(INDEXED_SOURCE_SCOPES.some((scope) => scope.startsWith('custom-mail:'))).toBe(false)
+    expect(hasIndexedSourceScopes(
+      [...INDEXED_SOURCE_SCOPES, ...CUSTOM_MAIL_SOURCE_SCOPES],
+    )).toBe(true)
+    expect(hasIndexedSourceScopes(['gmail:accounts:read'])).toBe(false)
+  })
+
+  it('only asks for re-authorization when a custom mailbox is actually connected', async () => {
+    const withoutCustom = config({
+      gmailEnabled: false, microsoftEnabled: false, qqMailEnabled: false,
+      naverMailEnabled: false, yandexMailEnabled: false,
+      customMailEnabled: true, customMailWorkspaceEnabled: true,
+    })
+    const request = vi.fn(async (path: string) => {
+      if (path === '/api/custom-mail/accounts') return { enabled: true, accounts: [] }
+      throw new Error(`unexpected path ${path}`)
+    })
+    const empty = await discoverMailSources(request, withoutCustom, [...INDEXED_SOURCE_SCOPES])
+    expect(empty.sources.map(({ id }) => id)).toEqual(['omnimail'])
+    expect(empty.upgradeRequired).toBe(false)
+
+    const connected = vi.fn(async (path: string) => {
+      if (path === '/api/custom-mail/accounts') {
+        return { enabled: true, accounts: [{ id: 'custom-1', name: '自建', email: 'me@example.org', status: 'active' }] }
+      }
+      throw new Error(`unexpected path ${path}`)
+    })
+    const result = await discoverMailSources(connected, withoutCustom, [...INDEXED_SOURCE_SCOPES])
+    expect(result.upgradeRequired).toBe(true)
+
+    // 已带 custom-mail scope 时正常列出该来源，且不再提示升级。
+    const authorized = await discoverMailSources(connected, withoutCustom, [
+      ...INDEXED_SOURCE_SCOPES, ...CUSTOM_MAIL_SOURCE_SCOPES,
+    ])
+    expect(authorized.sources.map(({ id }) => id)).toEqual(['omnimail', 'custom'])
+    expect(authorized.upgradeRequired).toBe(false)
+    expect(authorized.sources[1].capabilities).toEqual({
+      attachments: false, folders: false, reply: false, send: false, sync: false,
+    })
+  })
+
+  it('never fails source discovery when the custom mailbox API is rejected', async () => {
+    const rejecting = vi.fn(async (path: string) => {
+      throw new Error(`403 for ${path}`)
+    })
+    const result = await discoverMailSources(rejecting, config({
+      gmailEnabled: false, microsoftEnabled: false, qqMailEnabled: false,
+      naverMailEnabled: false, yandexMailEnabled: false,
+      customMailEnabled: true, customMailWorkspaceEnabled: true,
+    }), [...INDEXED_SOURCE_SCOPES])
+    expect(result.sources.map(({ id }) => id)).toEqual(['omnimail'])
+    expect(result.upgradeRequired).toBe(false)
+    expect(result.unavailable).toEqual([])
   })
 
   it('uses fixed pagination, folder, attachment, and synchronization paths', async () => {

@@ -6,6 +6,7 @@ import { iCloudRoutes } from '../../features/icloud/icloud-routes'
 import { linuxDoMailRoutes } from '../../features/linux-do-mail/linux-do-mail-routes'
 import { microsoftRoutes } from '../../features/microsoft/microsoft-routes'
 import { qqMailRoutes } from '../../features/qq-mail/qq-mail-routes'
+import { customMailRoutes } from '../../features/custom-mail/custom-mail-routes'
 import { naverMailRoutes } from '../../features/naver-mail/naver-mail-routes'
 import { yandexMailRoutes } from '../../features/yandex-mail/yandex-mail-routes'
 import { addMailbox, deleteMailbox, listMailboxes, updateMailbox } from '../../features/mailboxes/mailbox-api'
@@ -70,6 +71,7 @@ app.route('/api', iCloudRoutes)
 app.route('/api', gmailRoutes)
 app.route('/api', microsoftRoutes)
 app.route('/api', qqMailRoutes)
+app.route('/api', customMailRoutes)
 app.route('/api', naverMailRoutes)
 app.route('/api', yandexMailRoutes)
 app.route('/api', linuxDoMailRoutes)

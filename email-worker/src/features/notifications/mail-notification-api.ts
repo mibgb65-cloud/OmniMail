@@ -1,9 +1,8 @@
+import { STORED_MAIL_SOURCE_IDS } from '../../../../src/shared/mail/mailSourceContract'
 import { cachedNotification, cacheNotification, notificationStamp, notificationVersionStatement } from './notification-cache'
 import type { Env, SessionUser } from '../../app/types'
 
-export const SOURCES = [
-  'omnimail', 'icloud', 'linuxdo', 'gmail', 'microsoft', 'qq', 'naver', 'yandex',
-] as const
+export const SOURCES = STORED_MAIL_SOURCE_IDS
 export type NotificationSource = typeof SOURCES[number]
 
 export const MESSAGE_SELECTS: Record<NotificationSource, string> = {
@@ -70,7 +69,7 @@ function requestedSources(request: Request): NotificationSource[] {
   if (!value?.trim()) return [...SOURCES]
   const requested = value
     .split(',').filter((value): value is NotificationSource => (
-      SOURCES.includes(value as NotificationSource)
+      (SOURCES as readonly string[]).includes(value)
     ))
   return [...new Set(requested)]
 }
