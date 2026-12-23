@@ -1,8 +1,9 @@
-import { MAIL_SOURCE_WEB_PATHS, OFFICIAL_MAIL_SOURCE_IDS, type OfficialMailSourceId } from '../../../../src/shared/mail/mailSourceContract'
+import { MAIL_SOURCE_WEB_PATHS, STORED_MAIL_SOURCE_IDS, type StoredMailSourceId } from '../../../../src/shared/mail/mailSourceContract'
 import type { Env } from '../../app/types'
 
-export const TELEGRAM_SOURCES = OFFICIAL_MAIL_SOURCE_IDS
-export type TelegramSource = OfficialMailSourceId
+// Telegram 推送依赖 D1 中的邮件索引，自定义邮箱不落库，故仅支持已存储来源。
+export const TELEGRAM_SOURCES = STORED_MAIL_SOURCE_IDS
+export type TelegramSource = StoredMailSourceId
 
 const encoder = new TextEncoder()
 

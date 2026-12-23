@@ -8,6 +8,7 @@ export const enMailWorkspaces: Record<string, string> = {
   'Gmail 邮箱入口': 'Gmail entry',
   'NAVER 邮箱入口': 'NAVER Mail entry',
   'Yandex 邮箱入口': 'Yandex Mail entry',
+  '自定义邮箱入口': 'Custom mail entry',
   '所有已登录用户都能从导航进入': 'All signed-in users can open it from navigation',
   '入口已隐藏，已保存的 iCloud 账号不会删除':
     'The entry is hidden; saved iCloud accounts are not deleted',
@@ -23,6 +24,8 @@ export const enMailWorkspaces: Record<string, string> = {
     'The entry is hidden; saved NAVER Mail accounts and indexes are not deleted',
   '入口已隐藏，已保存的 Yandex 邮箱账号和索引不会删除':
     'The entry is hidden; saved Yandex Mail accounts and indexes are not deleted',
+  '入口已隐藏，已保存的自定义邮箱账号不会删除':
+    'The entry is hidden; saved custom mail accounts are not deleted',
   '邮箱功能入口设置已保存': 'Mailbox workspace entry settings saved',
   '正在保存入口设置…': 'Saving entry settings…',
   '关闭开关只会隐藏入口，不会删除账号、凭据或邮件。':

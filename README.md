@@ -59,7 +59,7 @@
 
 - **稳定兼容基线**：Web/API 与 Float 的 `1.x` 会保持已公布来源 ID、账号状态、能力字段、
   工作区路径和通知深链接向后兼容；破坏性变更必须进入新的主版本并提供迁移说明。
-- **可选邮箱集成**：iCloud、Linux DO、Gmail、Microsoft、QQ、NAVER 与 Yandex 依赖
+- **可选邮箱集成**：iCloud、Linux DO、Gmail、Microsoft、QQ、NAVER、Yandex 与自定义邮箱依赖
   第三方服务能力和实例配置。NAVER、Yandex 配置有效邮箱密钥后自动可用，入口默认显示，
   由系统设置控制隐藏；接入后仍建议完成真实账号验证与低频观察。
 - **独立预览版**：Android `0.x` 可用于测试和日常验证，但不继承 Web/Float `1.x` 的完整
@@ -518,6 +518,7 @@ Worker 文件，剩余路径仍会匹配 `*` 并正常部署。Build watch paths
 | `MAIL_CREDENTIALS_KEY` | Secret | 推荐：至少 32 个随机 UTF-8 字节，统一加密全部外部邮箱凭据；旧部署可继续使用下列独立密钥 |
 | `ICLOUD_CREDENTIALS_KEY` | Secret | 至少 32 字节，用于加密 iCloud Cookie 与应用专用密码；不使用 iCloud 功能时可留空 |
 | `LINUX_DO_MAIL_CREDENTIALS_KEY` | Secret | 至少 32 字节，用于加密 Linux DO Mail 密码或认证令牌；不使用该功能时可留空 |
+| `CUSTOM_MAIL_CREDENTIALS_KEY` | Secret | 至少 32 字节，只用于加密自定义邮箱的 IMAP/SMTP 密码；不使用该功能时可留空 |
 | `GMAIL_CREDENTIALS_KEY` | Secret | 至少 32 字节，只用于加密 Gmail 应用专用密码；不使用该功能时可留空 |
 | `GMAIL_IMAP_ENABLED` | Text | 可选紧急功能开关；设为 `false` 时隐藏并停止 Gmail 接入，默认启用 |
 | `QQ_MAIL_CREDENTIALS_KEY` | Secret | 至少 32 字节，只用于加密 QQ 邮箱授权码；不使用该功能时可留空 |
@@ -641,6 +642,16 @@ Builds 检测到分支更新后会自动构建、迁移并重新部署。
 `MAIL_CREDENTIALS_KEY`（兼容原 `LINUX_DO_MAIL_CREDENTIALS_KEY`）。每个 OmniMail 用户可连接一个完整的 `@linux.do`
 邮箱用户名，并填写密码或认证令牌；推荐使用 Linux DO Mail 提供的可撤销专用令牌。
 工作区按用户操作读取 INBOX 最近 20 封邮件和单封正文，不执行后台同步。
+### 自定义邮箱
+
+若要启用独立的 **自定义邮箱** 工作区，配置统一 `MAIL_CREDENTIALS_KEY`
+（兼容 `CUSTOM_MAIL_CREDENTIALS_KEY`），并应用 D1 迁移 `0044_custom_mail.sql`。
+每个 OmniMail 用户可连接任意标准 IMAP 账号：自行填写主机、端口和加密方式
+（`ssl` / `starttls` / `none`），密码或应用专用密码加密保存。连接时执行只读
+`EXAMINE INBOX` 校验，工作区按需读取 INBOX 最近 20 封和单封正文，未读邮件在打开后
+尝试同步标记服务器已读。可选配置 SMTP 发信服务器（同样支持 `ssl` / `starttls` / `none`），
+发信复用现有队列、幂等与每日 50 封上限；发件记录保存在 D1，不写回服务器 Sent 文件夹，
+也不执行后台同步、附件下载或新邮件通知。
 打开正文后同步标记服务器已读并更新列表状态；已读写入失败时仍可阅读正文。
 已连接账号可通过官方 SMTP 465 向单个收件人发信，`From` 固定为已验证的账号地址，并复用现有队列、
 幂等和限速保护；当前不支持附件或向服务器 Sent 文件夹追加副本。账号也可先验证再替换
@@ -679,7 +690,7 @@ NAVER、Yandex 的旧 IMAP 环境开关已移除，旧部署中残留的值不�
 ### 统一邮箱加密密钥与兼容迁移
 
 新部署推荐只配置一个至少 32 个随机 UTF-8 字节的 `MAIL_CREDENTIALS_KEY` Secret，
-供 iCloud、Linux DO Mail、Gmail、Microsoft、QQ、NAVER、Yandex 共用。
+供 iCloud、Linux DO Mail、Gmail、Microsoft、QQ、NAVER、Yandex 与自定义邮箱共用。
 下文提到的各服务独立密钥仍兼容，未配置全局密钥的旧部署无需改变配置。
 
 升级后，主管理员打开收件箱首页，会看到“统一邮箱加密密钥”引导：在 Cloudflare 配置全局
@@ -806,7 +817,7 @@ OmniMail 的各客户端连接同一套 Worker JSON API，但按产品层使用�
 仓库内置 OmniMail Float `1.0.2` Chrome Manifest V3 扩展，可在普通网页显示隔离的
 悬浮面板，
 支持跳转 OmniMail 网站授权、生成普通邮箱或 iCloud 隐藏地址、复制或填入当前网页，
-查看 OmniMail、iCloud、Linux DO、Gmail、Microsoft、QQ、NAVER 与 Yandex 邮箱的来信，
+查看 OmniMail、iCloud、Linux DO、Gmail、Microsoft、QQ、NAVER、Yandex 与自定义邮箱的来信，
 安全读取附件，按来源发信/回复，并接收服务端元数据索引的新邮件通知。密码、MFA 和第三方邮箱凭据只由 OmniMail 网站处理，
 扩展通过 PKCE 一次性授权码获得可随时撤销的设备令牌。
 

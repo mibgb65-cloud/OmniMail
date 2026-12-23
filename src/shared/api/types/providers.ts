@@ -53,6 +53,50 @@ export interface LinuxDoMailMessage extends ICloudMessage {
   processingError?: string
 }
 
+export type CustomMailSecurity = 'ssl' | 'starttls' | 'none'
+
+export interface CustomMailAccount {
+  id: string
+  name: string
+  email: string
+  username: string
+  imapHost: string
+  imapPort: number
+  imapSecurity: CustomMailSecurity
+  smtpHost: string
+  smtpPort: number
+  smtpSecurity: CustomMailSecurity
+  smtpUsername: string
+  hasPassword: boolean
+  hasSmtpPassword: boolean
+  status: 'active' | 'error'
+  lastValidated: string
+  lastError: string
+  createdAt: string
+}
+
+export interface CustomMailAccountInput {
+  name: string
+  email: string
+  username?: string
+  password: string
+  imapHost: string
+  imapPort: number
+  imapSecurity: CustomMailSecurity
+  smtpHost?: string
+  smtpPort?: number
+  smtpSecurity?: CustomMailSecurity
+  smtpUsername?: string
+  smtpPassword?: string
+}
+
+export interface CustomMailMessage extends ICloudMessage {
+  direction?: 'incoming' | 'outgoing'
+  status?: 'processing' | 'ready' | 'failed' | 'sent'
+  deliveryStatus?: string | null
+  processingError?: string
+}
+
 export interface GmailAccount {
   id: string
   name: string

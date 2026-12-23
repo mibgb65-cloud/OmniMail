@@ -16,6 +16,7 @@ import { iCloudCredentialsReady } from '../icloud/icloud-credentials'
 import { gmailCredentialsReady } from '../gmail/gmail-credentials'
 import { microsoftCredentialsReady } from '../microsoft/microsoft-credentials'
 import { qqMailCredentialsReady } from '../qq-mail/qq-mail-credentials'
+import { customMailCredentialsReady } from '../custom-mail/custom-mail-credentials'
 import { naverMailCredentialsReady } from '../naver-mail/naver-mail-credentials'
 import { yandexMailCredentialsReady } from '../yandex-mail/yandex-mail-credentials'
 
@@ -59,7 +60,8 @@ export async function publicConfig(env: Env) {
       'microsoft_workspace_enabled',
       'qq_mail_workspace_enabled',
       'naver_mail_workspace_enabled',
-      'yandex_mail_workspace_enabled'
+      'yandex_mail_workspace_enabled',
+      'custom_mail_workspace_enabled'
     )`,
   ).all<Setting>()
   const settings = new Map(results.map((row) => [row.key, row.value]))
@@ -90,6 +92,8 @@ export async function publicConfig(env: Env) {
     naverMailWorkspaceEnabled: settings.get('naver_mail_workspace_enabled') !== '0',
     yandexMailEnabled: yandexMailCredentialsReady(env),
     yandexMailWorkspaceEnabled: settings.get('yandex_mail_workspace_enabled') !== '0',
+    customMailEnabled: customMailCredentialsReady(env),
+    customMailWorkspaceEnabled: settings.get('custom_mail_workspace_enabled') !== '0',
     iCloudWorkspaceEnabled: settings.get('icloud_workspace_enabled') !== '0',
     linuxDoMailWorkspaceEnabled: settings.get('linuxdo_mail_workspace_enabled') !== '0',
     registrationEnabled,

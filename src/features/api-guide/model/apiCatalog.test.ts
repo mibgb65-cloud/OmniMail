@@ -20,12 +20,13 @@ const routeFiles = [
   'email-worker/src/features/naver-mail/naver-mail-routes.ts',
   'email-worker/src/features/yandex-mail/yandex-mail-routes.ts',
   'email-worker/src/features/linux-do-mail/linux-do-mail-routes.ts',
+  'email-worker/src/features/custom-mail/custom-mail-routes.ts',
   'email-worker/src/app/routes/mail-feature-routes.ts',
   'email-worker/src/features/outbound/outbound-rate-limit-routes.ts',
   'email-worker/src/features/system/system-version-routes.ts',
 ]
 
-const routePattern = /(?:app|iCloudRoutes|gmailRoutes|microsoftRoutes|qqMailRoutes|naverMailRoutes|yandexMailRoutes|linuxDoMailRoutes|mailFeatureRoutes|outboundRateLimitRoutes|systemVersionRoutes)\.(get|post|put|patch|delete)\(\s*['"]([^'"]+)['"]/g
+const routePattern = /(?:app|iCloudRoutes|gmailRoutes|microsoftRoutes|qqMailRoutes|naverMailRoutes|yandexMailRoutes|linuxDoMailRoutes|customMailRoutes|mailFeatureRoutes|outboundRateLimitRoutes|systemVersionRoutes)\.(get|post|put|patch|delete)\(\s*['"]([^'"]+)['"]/g
 
 function sourceRouteKeys(): string[] {
   return routeFiles.flatMap((filename) => {

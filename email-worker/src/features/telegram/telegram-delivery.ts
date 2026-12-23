@@ -1,10 +1,10 @@
 import type { Env, StoredBody } from '../../app/types'
 import { D1QuotaError } from '../../platform/d1/quota-guard'
-import { MESSAGE_SELECTS } from '../notifications/mail-notification-api'
+import { MESSAGE_SELECTS, type NotificationSource } from '../notifications/mail-notification-api'
 import {
   TelegramApiError, sendTelegramMessage, sendTelegramRichMessage, sendTelegramTextDocument,
 } from './telegram-client'
-import { notificationRoute, quietNow, telegramSetting, telegramSource } from './telegram-common'
+import { notificationRoute, quietNow, telegramSetting, telegramSource, type TelegramSource } from './telegram-common'
 import { renderTelegramRichMessage } from './telegram-rich-html'
 
 interface DeliveryRow {
@@ -85,8 +85,7 @@ function messageText(row: DeliveryRow, mail: MailRow, origin: string): string {
     lines.push(`发件人：${safeLine(mail.sender_name || mail.sender_address || '未知发件人', 100)}`)
   }
   if (row.detail_level === 'subject') lines.push(`主题：${safeLine(mail.subject || '无主题', 160)}`)
-  const link = new URL(notificationRoute(row.source as keyof typeof MESSAGE_SELECTS,
-    row.account_id, row.message_id), origin)
+  const link = new URL(notificationRoute(row.source as TelegramSource, row.account_id, row.message_id), origin)
   lines.push(link.toString())
   return lines.join('\n')
 }
@@ -94,7 +93,7 @@ function messageText(row: DeliveryRow, mail: MailRow, origin: string): string {
 async function mailForDelivery(env: Env, row: DeliveryRow): Promise<MailRow | null> {
   if (!telegramSource(row.source)) return null
   return env.DB.prepare(
-    `SELECT sender_name,sender_address,subject,is_read FROM (${MESSAGE_SELECTS[row.source]})
+    `SELECT sender_name,sender_address,subject,is_read FROM (${MESSAGE_SELECTS[row.source as NotificationSource]})
       WHERE account_id=? AND message_id=? LIMIT 1`,
   ).bind(row.user_id, row.account_id, row.message_id).first<MailRow>()
 }

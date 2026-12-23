@@ -17,6 +17,8 @@ export interface AppConfig {
   naverMailWorkspaceEnabled: boolean
   yandexMailEnabled: boolean
   yandexMailWorkspaceEnabled: boolean
+  customMailEnabled: boolean
+  customMailWorkspaceEnabled: boolean
   registrationEnabled: boolean
   registrationAvailable: boolean
   registrationMethod: RegistrationMethod

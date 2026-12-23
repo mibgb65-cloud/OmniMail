@@ -24,6 +24,7 @@ export type SmtpEndpoint = {
   credentialLabel: string
   messageIdDomain: string
   auth: 'plain' | 'login'
+  security?: 'ssl' | 'starttls' | 'none'
 }
 
 export class ControlledSmtpError extends Error {
@@ -263,15 +264,33 @@ export class ControlledSmtpClient {
 
   async open(): Promise<void> {
     try {
+      const security = this.endpoint.security ?? 'ssl'
       this.socket = this.socketFactory(
         { hostname: this.endpoint.host, port: this.endpoint.port },
-        { secureTransport: 'on', allowHalfOpen: false })
+        {
+          secureTransport: security === 'none' ? 'off'
+            : security === 'starttls' ? 'starttls' : 'on',
+          allowHalfOpen: false,
+        })
       await withTimeout(this.socket.opened, CONNECT_TIMEOUT_MS, () => this.abort(),
         `${this.endpoint.serviceLabel} SMTP 连接超时。`)
       this.reader = new SocketReader(this.socket.readable.getReader())
       this.writer = this.socket.writable.getWriter()
       await this.reply([220], `${this.endpoint.serviceLabel} SMTP 服务未就绪。`)
       await this.command('EHLO omnimail.invalid', [250], `${this.endpoint.serviceLabel} SMTP 握手失败。`)
+      if (security === 'starttls') {
+        await this.command('STARTTLS', [220], `${this.endpoint.serviceLabel} SMTP STARTTLS 失败。`)
+        try {
+          this.socket = this.socket.startTls()
+        } catch {
+          throw new ControlledSmtpError(
+            `${this.endpoint.serviceLabel} SMTP STARTTLS 升级失败。`, false)
+        }
+        this.reader = new SocketReader(this.socket.readable.getReader())
+        this.writer = this.socket.writable.getWriter()
+        await this.command('EHLO omnimail.invalid', [250],
+          `${this.endpoint.serviceLabel} SMTP STARTTLS 后握手失败。`)
+      }
       await this.authenticate()
     } catch (error) {
       this.abort()

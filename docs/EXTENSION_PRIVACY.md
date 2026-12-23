@@ -14,7 +14,7 @@ by the selected instance is also governed by that instance operator's policy.
 - 用户提供的 OmniMail 站点地址。
 - 获得用户明确授权后，由该实例返回的账户标识、显示名称、邮箱地址、邮件摘要、用户
   主动查看的邮件正文和附件，已连接 iCloud 账号的公开名称、邮箱、状态、隐藏地址和邮件，
-  以及已连接 Linux DO、Gmail、Microsoft、QQ、NAVER 与 Yandex 邮箱的账号名称、
+  以及已连接 Linux DO、Gmail、Microsoft、QQ、NAVER、Yandex 与自定义邮箱的账号名称、
   邮箱、状态、邮件摘要和主动查看的正文、附件。用户在 Float 中提交的 OmniMail 草稿、
   发信和回复内容会按请求传输给所选实例。
 - 短期访问令牌与可撤销的刷新令牌。密码、MFA 密钥、OmniMail 网页 Cookie，以及
@@ -32,7 +32,7 @@ by the selected instance is also governed by that instance operator's policy.
   the public names, email addresses, status, Hide My Email addresses, and mail
   of connected iCloud accounts, plus the account names, email addresses,
   status, message summaries, and user-opened message bodies of connected Gmail,
-  Linux DO, Microsoft, QQ, NAVER, and Yandex Mail accounts, as returned by that instance.
+  Linux DO, Microsoft, QQ, NAVER, Yandex, and custom Mail accounts, as returned by that instance.
 - Short-lived access tokens and revocable refresh tokens. Passwords, MFA
   secrets, OmniMail website cookies, iCloud cookies, app-specific passwords,
   and QQ authorization codes are not provided to the extension.

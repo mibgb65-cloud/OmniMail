@@ -82,6 +82,7 @@ export function MailboxSidebar({
   qqMailWorkspaceEnabled,
   naverMailWorkspaceEnabled,
   yandexMailWorkspaceEnabled,
+  customMailWorkspaceEnabled,
   notifications,
   onFolderChange,
   onAdminViewChange,
@@ -98,6 +99,7 @@ export function MailboxSidebar({
   qqMailWorkspaceEnabled: boolean
   naverMailWorkspaceEnabled: boolean
   yandexMailWorkspaceEnabled: boolean
+  customMailWorkspaceEnabled: boolean
   notifications: MailNotificationControls
   onFolderChange: (folder: Folder) => void
   onAdminViewChange: (view: AdminView) => void
@@ -349,6 +351,17 @@ export function MailboxSidebar({
         >
           <YandexMailIcon aria-hidden="true" />
           <span>{t('Yandex 邮箱')}</span>
+        </button>}
+        {customMailWorkspaceEnabled && <button
+          className={adminView === 'custom-mail' ? 'is-active' : ''}
+          type="button"
+          onClick={() => {
+            closeMobileSidebar()
+            onAdminViewChange('custom-mail')
+          }}
+        >
+          <Mail size={18} />
+          <span>{t('自定义邮箱')}</span>
         </button>}
       </nav>
 

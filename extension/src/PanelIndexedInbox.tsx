@@ -59,10 +59,11 @@ export function PanelIndexedInbox({ source, descriptor, canSend, onOpenWeb,
   const listRequestId = useRef(0)
   const detailRequestId = useRef(0)
   const folderRequestId = useRef(0)
-  const [accountId, setAccountId] = useState('')
+  const [accountId, setAccountId] = useState(source === 'custom' ? descriptor.accounts[0]?.id || '' : '')
   const [query, setQuery] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [folder, setFolder] = useState(source === 'linuxdo' ? 'inbox' : '')
+  const needsAccount = source === 'custom'
   const [folders, setFolders] = useState<MailSourceFolder[]>([])
   const [messages, setMessages] = useState<IndexedMessageSummary[]>([])
   const [page, setPage] = useState<IndexedInboxResult['page']>({
@@ -105,6 +106,13 @@ export function PanelIndexedInbox({ source, descriptor, canSend, onOpenWeb,
     else setLoading(true)
     setError('')
     try {
+      if (needsAccount && !accountId) {
+        setMessages([])
+        setLoading(false)
+        setRefreshing(false)
+        setLoadingMore(false)
+        return
+      }
       const result = await sendExtensionMessage<IndexedInboxResult>({
         type: 'api:indexed-source-messages', source,
         accountId: accountId || undefined, query: searchQuery || undefined,
@@ -132,7 +140,7 @@ export function PanelIndexedInbox({ source, descriptor, canSend, onOpenWeb,
         setLoadingMore(false)
       }
     }
-  }, [accountId, folder, searchQuery, source])
+  }, [accountId, folder, needsAccount, searchQuery, source])
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSearchQuery(query.trim()), 300)
@@ -279,7 +287,7 @@ export function PanelIndexedInbox({ source, descriptor, canSend, onOpenWeb,
           value={folder} options={[{ label: t('收件箱'), value: 'inbox' }, { label: t('已发送'), value: 'sent' }]}
           onChange={(value) => setFolder(value as 'inbox' | 'sent')} /> : (
           <PanelSelect id={`${source}-account`} ariaLabel={t('{source} 账号', { source: descriptor.label })}
-            value={accountId} options={[{ label: t('全部账号'), value: '' },
+            value={accountId} options={[...(needsAccount ? [] : [{ label: t('全部账号'), value: '' }]),
               ...descriptor.accounts.map((account) => ({
                 label: `${account.name} · ${account.email}${account.needsAttention
                   ? ` · ${t('需要修复')}` : ''}`,
@@ -326,7 +334,8 @@ export function PanelIndexedInbox({ source, descriptor, canSend, onOpenWeb,
             </div>
           })}
           {!messages.length && !error && <div className="empty-state"><Inbox size={23} />
-            <strong>{t('没有匹配的邮件')}</strong><span>{t('可以切换账号或修改搜索词。')}</span></div>}
+            <strong>{t(needsAccount && !accountId ? '请选择一个自定义邮箱账号' : '没有匹配的邮件')}</strong>
+            <span>{t(needsAccount && !accountId ? '自定义邮箱实时从服务器读取，请先在上面选择账号。' : '可以切换账号或修改搜索词。')}</span></div>}
           {page.hasMore && page.nextCursor && <div className="indexed-load-more">
             <button type="button" disabled={loadingMore}
               onClick={() => void loadMessages(false, page.nextCursor || undefined)}>

@@ -56,6 +56,8 @@ export const EXTENSION_DEVICE_SCOPES = [
   'linuxdo-mail:account:read',
   'linuxdo-mail:messages:read',
   'linuxdo-mail:messages:send',
+  'custom-mail:accounts:read',
+  'custom-mail:messages:read',
 ].join(' ')
 
 function hasScope(scopes: string, required: string): boolean {
@@ -263,6 +265,18 @@ export async function deviceScopesAllow(scopes: string, request: Request): Promi
   }
   if (requestMethod === 'POST' && path === '/api/linux-do-mail/messages') {
     return hasScope(scopes, 'linuxdo-mail:messages:send')
+  }
+  if (requestMethod === 'GET' && path === '/api/custom-mail/accounts') {
+    return hasScope(scopes, 'custom-mail:accounts:read')
+  }
+  if (requestMethod === 'GET'
+    && /^\/api\/custom-mail\/accounts\/[^/]+\/(?:inbox|sent)(?:\/[^/]+)?$/.test(path)) {
+    return hasScope(scopes, 'custom-mail:messages:read')
+  }
+  // 扩展读写自定义邮箱：需要该来源的读权限，发信还要通用发信权限。
+  if (requestMethod === 'POST'
+    && /^\/api\/custom-mail\/accounts\/[^/]+\/messages$/.test(path)) {
+    return hasScope(scopes, 'custom-mail:accounts:read') && hasScope(scopes, 'messages:send')
   }
   return false
 }

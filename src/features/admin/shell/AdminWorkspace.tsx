@@ -246,6 +246,7 @@ export function AdminWorkspace({
           qqMailWorkspaceEnabled={config.qqMailWorkspaceEnabled}
           naverMailWorkspaceEnabled={config.naverMailWorkspaceEnabled}
           yandexMailWorkspaceEnabled={config.yandexMailWorkspaceEnabled}
+          customMailWorkspaceEnabled={config.customMailWorkspaceEnabled}
           onChange={(settings) => onConfigChange({ ...config, ...settings })}
         />
 

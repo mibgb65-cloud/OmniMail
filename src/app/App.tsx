@@ -37,6 +37,7 @@ const GmailWorkspace = lazy(async () => ({ default: (await import('../features/g
 const MicrosoftWorkspace = lazy(async () => ({ default: (await import('../features/microsoft/components/MicrosoftWorkspace')).MicrosoftWorkspace }))
 const QqMailWorkspace = lazy(async () => ({ default: (await import('../features/qq-mail/components/QqMailWorkspace')).QqMailWorkspace }))
 const NaverMailWorkspace = lazy(async () => ({ default: (await import('../features/naver-mail/components/NaverMailWorkspace')).NaverMailWorkspace }))
+const CustomMailWorkspace = lazy(async () => ({ default: (await import('../features/custom-mail/components/CustomMailWorkspace')).CustomMailWorkspace }))
 const YandexMailWorkspace = lazy(async () => ({ default: (await import('../features/yandex-mail/components/YandexMailWorkspace')).YandexMailWorkspace }))
 const ExtensionAuthorizationPage = lazy(async () => ({ default: (await import('../features/extension-authorization/components/ExtensionAuthorizationPage')).ExtensionAuthorizationPage }))
 const TemporaryInvitePage = lazy(async () => ({ default: (await import('../features/temporary-invites/components/TemporaryInvitePage')).TemporaryInvitePage }))
@@ -53,7 +54,7 @@ function Mailbox({
   onUserChange: (user: User) => void
   onLogout: () => Promise<void>
 }) {
-  const workspaceFeatures = { iCloudWorkspaceEnabled: config.iCloudWorkspaceEnabled, linuxDoMailWorkspaceEnabled: config.linuxDoMailWorkspaceEnabled, gmailWorkspaceEnabled: config.gmailWorkspaceEnabled, microsoftWorkspaceEnabled: config.microsoftWorkspaceEnabled, qqMailWorkspaceEnabled: config.qqMailWorkspaceEnabled, naverMailWorkspaceEnabled: config.naverMailWorkspaceEnabled, yandexMailWorkspaceEnabled: config.yandexMailWorkspaceEnabled }
+  const workspaceFeatures = { iCloudWorkspaceEnabled: config.iCloudWorkspaceEnabled, linuxDoMailWorkspaceEnabled: config.linuxDoMailWorkspaceEnabled, gmailWorkspaceEnabled: config.gmailWorkspaceEnabled, microsoftWorkspaceEnabled: config.microsoftWorkspaceEnabled, qqMailWorkspaceEnabled: config.qqMailWorkspaceEnabled, naverMailWorkspaceEnabled: config.naverMailWorkspaceEnabled, yandexMailWorkspaceEnabled: config.yandexMailWorkspaceEnabled, customMailWorkspaceEnabled: config.customMailWorkspaceEnabled }
   const { folder, adminView, openFolder, openAdminView } = useWorkspaceNavigation(user.role, workspaceFeatures)
   const [query, setQuery] = useState('')
   const [searchQuery, nextMessageSignal] = useMessageSearch(query)
@@ -171,7 +172,7 @@ function Mailbox({
   }
 
   function changeAdminView(next: AdminView) {
-    if (next !== 'account' && next !== 'api' && next !== 'icloud' && next !== 'linuxdo-mail' && next !== 'gmail' && next !== 'microsoft' && next !== 'qq-mail' && next !== 'naver-mail' && next !== 'yandex-mail' && !isAdminRole(user.role)) return
+    if (next !== 'account' && next !== 'api' && next !== 'icloud' && next !== 'linuxdo-mail' && next !== 'gmail' && next !== 'microsoft' && next !== 'qq-mail' && next !== 'naver-mail' && next !== 'yandex-mail' && next !== 'custom-mail' && !isAdminRole(user.role)) return
     openAdminView(next)
     setScope({ type: 'all' })
     clearSelectedMessage()
@@ -182,7 +183,7 @@ function Mailbox({
     <div className={`mail-layout ${selectedId || draftEditorInline ? 'has-selection' : ''} ${adminView ? 'has-admin-view' : ''}`}>
       <MailboxSidebar user={user} folder={folder}
         counts={counts} adminView={adminView} notifications={mailNotifications}
-        iCloudWorkspaceEnabled={config.iCloudWorkspaceEnabled} linuxDoMailWorkspaceEnabled={config.linuxDoMailWorkspaceEnabled} gmailWorkspaceEnabled={config.gmailWorkspaceEnabled} microsoftWorkspaceEnabled={config.microsoftWorkspaceEnabled} qqMailWorkspaceEnabled={config.qqMailWorkspaceEnabled} naverMailWorkspaceEnabled={config.naverMailWorkspaceEnabled} yandexMailWorkspaceEnabled={config.yandexMailWorkspaceEnabled} onFolderChange={changeFolder}
+        iCloudWorkspaceEnabled={config.iCloudWorkspaceEnabled} linuxDoMailWorkspaceEnabled={config.linuxDoMailWorkspaceEnabled} gmailWorkspaceEnabled={config.gmailWorkspaceEnabled} microsoftWorkspaceEnabled={config.microsoftWorkspaceEnabled} qqMailWorkspaceEnabled={config.qqMailWorkspaceEnabled} naverMailWorkspaceEnabled={config.naverMailWorkspaceEnabled} yandexMailWorkspaceEnabled={config.yandexMailWorkspaceEnabled} customMailWorkspaceEnabled={config.customMailWorkspaceEnabled} onFolderChange={changeFolder}
         onAdminViewChange={changeAdminView}
         onLogout={onLogout}
       />
@@ -190,6 +191,7 @@ function Mailbox({
         : adminView === 'qq-mail' ? <Suspense fallback={null}><QqMailWorkspace enabled={config.qqMailEnabled} remoteImagesEnabled={config.remoteImagesEnabled} canSend={user.role === 'super_admin' || user.canReply} /></Suspense>
         : adminView === 'naver-mail' ? <Suspense fallback={null}><NaverMailWorkspace enabled={config.naverMailEnabled} remoteImagesEnabled={config.remoteImagesEnabled} /></Suspense>
         : adminView === 'yandex-mail' ? <Suspense fallback={null}><YandexMailWorkspace enabled={config.yandexMailEnabled} remoteImagesEnabled={config.remoteImagesEnabled} /></Suspense>
+        : adminView === 'custom-mail' ? <Suspense fallback={null}><CustomMailWorkspace remoteImagesEnabled={config.remoteImagesEnabled} canSend={user.role === 'super_admin' || user.canReply} /></Suspense>
         : adminView === 'gmail' ? <Suspense fallback={null}><GmailWorkspace enabled={config.gmailEnabled} remoteImagesEnabled={config.remoteImagesEnabled} /></Suspense>
         : adminView === 'linuxdo-mail' ? <Suspense fallback={null}><LinuxDoMailWorkspace remoteImagesEnabled={config.remoteImagesEnabled} canSend={user.role === 'super_admin' || user.canReply} /></Suspense>
         : adminView === 'icloud' ? (

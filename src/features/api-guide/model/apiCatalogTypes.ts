@@ -13,6 +13,7 @@ export type ApiGroupId =
   | 'naverMail'
   | 'yandexMail'
   | 'linuxdoMail'
+  | 'customMail'
   | 'adminOperations'
   | 'adminAccess'
   | 'adminSettings'

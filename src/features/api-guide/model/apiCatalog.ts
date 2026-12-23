@@ -5,6 +5,7 @@ import { microsoftEndpoints } from './apiCatalogMicrosoft'
 import { qqMailEndpoints } from './apiCatalogQqMail'
 import { naverMailEndpoints } from './apiCatalogNaverMail'
 import { yandexMailEndpoints } from './apiCatalogYandexMail'
+import { customMailEndpoints } from './apiCatalogCustomMail'
 import { systemEndpoints, authEndpoints } from './apiCatalogPublic'
 import { desktopEndpoints } from './apiCatalogDesktop'
 import { credentialMigrationEndpoints } from './apiCatalogCredentialMigration'
@@ -41,6 +42,8 @@ export const apiGroups: Array<{
     description: localized('Mail 应用密码认证、有限 INBOX 索引、按需正文、附件与精确已读。', 'Mail app-password authentication, bounded INBOX indexing, on-demand bodies, attachments, and exact Seen writes.') },
   { id: 'linuxdoMail', title: localized('Linux DO 邮箱', 'Linux DO Mail'),
     description: localized('加密连接 Linux DO Mail，按需读取 INBOX 并通过官方 SMTP 发件。', 'Connect Linux DO Mail with encrypted credentials, read INBOX on demand, and send through official SMTP.') },
+  { id: 'customMail', title: localized('自定义邮箱', 'Custom mail'),
+    description: localized('连接任意标准 IMAP/SMTP 邮箱，按需读取收件箱并通过其 SMTP 发件。', 'Connect any standard IMAP/SMTP mailbox, read its inbox on demand, and send through its SMTP server.') },
   { id: 'adminOperations', title: localized('管理员：运营与邮件', 'Admin: operations and mail'),
     description: localized('统计、审计、失败邮件、全站邮件和安全清理。', 'Statistics, audit, failed mail, site-wide mail, and controlled cleanup.') },
   { id: 'adminAccess', title: localized('管理员：用户与访问', 'Admin: users and access'),
@@ -64,6 +67,7 @@ export const apiEndpoints: ApiEndpoint[] = [
   ...naverMailEndpoints,
   ...yandexMailEndpoints,
   ...linuxDoMailEndpoints,
+  ...customMailEndpoints,
   ...adminOperationEndpoints,
   ...adminAccessEndpoints,
   ...adminSettingsEndpoints,

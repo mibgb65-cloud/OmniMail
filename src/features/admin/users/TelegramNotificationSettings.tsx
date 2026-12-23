@@ -2,9 +2,10 @@ import { Bell, ExternalLink, LoaderCircle, RefreshCw, Send, Unplug } from 'lucid
 import { useEffect, useState } from 'react'
 import { request } from '../../../shared/api'
 import { t } from '../../../shared/i18n'
-import type { OfficialMailSourceId } from '../../../shared/mail/mailSourceContract'
+import type { StoredMailSourceId } from '../../../shared/mail/mailSourceContract'
 
-const sources: Array<{ id: OfficialMailSourceId; label: string }> = [
+// 自定义邮箱不落库，服务端不会为它推送 Telegram 通知。
+const sources: Array<{ id: StoredMailSourceId; label: string }> = [
   { id: 'omnimail', label: 'OmniMail' },
   { id: 'icloud', label: 'iCloud' },
   { id: 'linuxdo', label: 'Linux DO' },
@@ -21,7 +22,7 @@ interface TelegramStatus {
   connected: boolean
   enabled: boolean
   status: 'active' | 'blocked' | 'disconnected'
-  sources: OfficialMailSourceId[]
+  sources: StoredMailSourceId[]
   detailLevel: 'basic' | 'sender' | 'subject'
   includeBody: boolean
   bodyFormat: 'text' | 'rich'

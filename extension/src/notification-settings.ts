@@ -1,10 +1,14 @@
-import { MAIL_SOURCE_IDS, type MailSourceId } from './mail-source'
+import { STORED_MAIL_SOURCE_IDS } from '../../src/shared/mail/mailSourceContract'
+import type { MailSourceId } from './mail-source'
 
-export const NOTIFICATION_SOURCE_IDS: MailSourceId[] = [...MAIL_SOURCE_IDS]
+export type NotificationSourceId = typeof STORED_MAIL_SOURCE_IDS[number]
+
+// 扩展通知依赖服务端未读索引；自定义邮箱实时读取、不落库，故不可订阅通知。
+export const NOTIFICATION_SOURCE_IDS: NotificationSourceId[] = [...STORED_MAIL_SOURCE_IDS]
 
 export interface NotificationSettings {
   notificationsEnabled: boolean
-  notificationSources: MailSourceId[]
+  notificationSources: NotificationSourceId[]
   quietHoursEnabled: boolean
   quietHoursStart: string
   quietHoursEnd: string
@@ -21,8 +25,8 @@ export function normalizedNotificationSettings(
   value: Partial<NotificationSettings>,
 ): NotificationSettings {
   const sources = Array.isArray(value.notificationSources)
-    ? value.notificationSources.filter((source): source is MailSourceId => (
-        NOTIFICATION_SOURCE_IDS.includes(source as MailSourceId)
+    ? value.notificationSources.filter((source): source is NotificationSourceId => (
+        (NOTIFICATION_SOURCE_IDS as string[]).includes(source)
       ))
     : NOTIFICATION_SOURCE_IDS
   return {

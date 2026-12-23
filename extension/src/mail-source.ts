@@ -8,7 +8,7 @@ export const MAIL_SOURCE_IDS = OFFICIAL_MAIL_SOURCE_IDS
 export { MAIL_SOURCE_WEB_PATHS }
 export type MailSourceId = OfficialMailSourceId
 
-export const INDEXED_SOURCE_IDS = ['gmail', 'microsoft', 'qq', 'naver', 'yandex', 'linuxdo'] as const
+export const INDEXED_SOURCE_IDS = ['gmail', 'microsoft', 'qq', 'naver', 'yandex', 'linuxdo', 'custom'] as const
 export type IndexedMailSourceId = typeof INDEXED_SOURCE_IDS[number]
 
 export const MAIL_SOURCE_ACCOUNT_STATUSES = ['active', 'syncing', 'error'] as const
@@ -135,6 +135,27 @@ function linuxDoAdapter(): IndexedSourceAdapter {
   }
 }
 
+function customAdapter(): IndexedSourceAdapter {
+  const accountPath = (accountId: string) => `/api/custom-mail/accounts/${encodeURIComponent(accountId)}`
+  return {
+    id: 'custom',
+    label: '自定义邮箱',
+    accountsPath: '/api/custom-mail/accounts',
+    webPath: MAIL_SOURCE_WEB_PATHS.custom,
+    messagesPath: ({ accountId = '', query }) => {
+      const value = query?.trim()
+      const search = value ? `?q=${encodeURIComponent(value)}` : ''
+      return accountId
+        ? `${accountPath(accountId)}/inbox${search}`
+        : '/api/custom-mail/accounts'
+    },
+    messagePath: (accountId, messageId) => (
+      `${accountPath(accountId)}/inbox/${encodeURIComponent(messageId)}`
+    ),
+    attachmentPath: () => '',
+  }
+}
+
 const INDEXED_SOURCE_ADAPTERS: Record<IndexedMailSourceId, IndexedSourceAdapter> = {
   gmail: adapter('gmail', 'Gmail', 'gmail'),
   microsoft: adapter('microsoft', 'Microsoft', 'microsoft'),
@@ -142,6 +163,7 @@ const INDEXED_SOURCE_ADAPTERS: Record<IndexedMailSourceId, IndexedSourceAdapter>
   naver: adapter('naver', 'NAVER', 'naver-mail'),
   yandex: adapter('yandex', 'Yandex', 'yandex-mail'),
   linuxdo: linuxDoAdapter(),
+  custom: customAdapter(),
 }
 
 export function getIndexedSourceAdapter(value: string): IndexedSourceAdapter | null {

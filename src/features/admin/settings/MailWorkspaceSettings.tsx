@@ -14,6 +14,7 @@ export function MailWorkspaceSettings({
   qqMailWorkspaceEnabled,
   naverMailWorkspaceEnabled,
   yandexMailWorkspaceEnabled,
+  customMailWorkspaceEnabled,
   onChange,
 }: {
   iCloudWorkspaceEnabled: boolean
@@ -23,6 +24,7 @@ export function MailWorkspaceSettings({
   qqMailWorkspaceEnabled: boolean
   naverMailWorkspaceEnabled: boolean
   yandexMailWorkspaceEnabled: boolean
+  customMailWorkspaceEnabled: boolean
   onChange: (settings: {
     iCloudWorkspaceEnabled: boolean
     linuxDoMailWorkspaceEnabled: boolean
@@ -31,13 +33,14 @@ export function MailWorkspaceSettings({
     qqMailWorkspaceEnabled: boolean
     naverMailWorkspaceEnabled: boolean
     yandexMailWorkspaceEnabled: boolean
+    customMailWorkspaceEnabled: boolean
   }) => void
 }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
-  async function toggle(target: 'icloud' | 'linuxdo' | 'gmail' | 'microsoft' | 'qq-mail' | 'naver-mail' | 'yandex-mail') {
+  async function toggle(target: 'icloud' | 'linuxdo' | 'gmail' | 'microsoft' | 'qq-mail' | 'naver-mail' | 'yandex-mail' | 'custom-mail') {
     const previous = {
       iCloudWorkspaceEnabled,
       linuxDoMailWorkspaceEnabled,
@@ -46,6 +49,7 @@ export function MailWorkspaceSettings({
       qqMailWorkspaceEnabled,
       naverMailWorkspaceEnabled,
       yandexMailWorkspaceEnabled,
+      customMailWorkspaceEnabled,
     }
     const next = {
       iCloudWorkspaceEnabled: target === 'icloud'
@@ -69,6 +73,9 @@ export function MailWorkspaceSettings({
       yandexMailWorkspaceEnabled: target === 'yandex-mail'
         ? !yandexMailWorkspaceEnabled
         : yandexMailWorkspaceEnabled,
+      customMailWorkspaceEnabled: target === 'custom-mail'
+        ? !customMailWorkspaceEnabled
+        : customMailWorkspaceEnabled,
     }
     setSaving(true)
     setError('')
@@ -172,6 +179,17 @@ export function MailWorkspaceSettings({
           <input type="checkbox" checked={linuxDoMailWorkspaceEnabled} disabled={saving}
             aria-label={t('Linux DO 邮箱入口')}
             onChange={() => void toggle('linuxdo')} />
+        </label>
+        <label className="policy-toggle">
+          <span><Mail size={17} aria-hidden="true" /><span>
+            <strong>{t('自定义邮箱入口')}</strong>
+            <small>{t(customMailWorkspaceEnabled
+              ? '所有已登录用户都能从导航进入'
+              : '入口已隐藏，已保存的自定义邮箱账号不会删除')}</small>
+          </span></span>
+          <input type="checkbox" checked={customMailWorkspaceEnabled} disabled={saving}
+            aria-label={t('自定义邮箱入口')}
+            onChange={() => void toggle('custom-mail')} />
         </label>
       </div>
       {error && <p className="inline-error" role="alert">

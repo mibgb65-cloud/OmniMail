@@ -53,7 +53,7 @@ export async function getTelegramStatus(env: Env, user: SessionUser): Promise<Re
     connected: Boolean(current),
     enabled: Boolean(current?.enabled),
     status: current?.status ?? 'disconnected',
-    sources: current ? safeSources(current.sources_json) : [...TELEGRAM_SOURCES],
+    sources: current ? safeSources(current.sources_json) : [...TELEGRAM_SOURCES] as string[],
     detailLevel: current?.detail_level ?? 'basic',
     includeBody: Boolean(current?.include_body),
     bodyFormat: current?.body_format ?? 'text',

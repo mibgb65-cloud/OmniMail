@@ -5,6 +5,13 @@
 后续 Web、OmniMail Float 与 Android 分别使用 `vX.Y.Z`、`float-vX.Y.Z` 和
 `android-vX.Y.Z`，三套版本号互不影响；以下既有历史记录保持不变。
 
+## 未发布
+
+- 新增可选的「自定义邮箱」工作区：连接任意标准 IMAP 账号，按需读取收件箱与正文，
+  可用其 SMTP 服务器发信；凭据加密保存，需配置 `MAIL_CREDENTIALS_KEY` 或
+  `CUSTOM_MAIL_CREDENTIALS_KEY`，并应用 D1 迁移 `0044_custom_mail.sql`。
+- IMAP 与 SMTP 连接支持 `ssl`、`starttls` 和 `none` 三种传输方式。
+
 ## [1.4.0] - 2026-11-30
 
 - 新增域名邮箱分类、分组查看、批量整理、可选到期清理和跨账户转移。

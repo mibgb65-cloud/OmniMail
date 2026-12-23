@@ -1,0 +1,68 @@
+export const enCustomMail: Record<string, string> = {
+  '自定义邮箱': 'Custom mail',
+  '连接自定义邮箱': 'Connect a custom mailbox',
+  '添加自定义邮箱账号': 'Add a custom mailbox account',
+  '还没有连接自定义邮箱': 'No custom mailbox connected yet',
+  '连接任意提供 IMAP 与 SMTP 的邮箱服务商，邮件会实时从服务器读取。':
+    'Connect any provider that offers IMAP and SMTP. Messages are read from the server in real time.',
+  '填写邮件服务商提供的 IMAP 与 SMTP 服务器信息。':
+    'Enter the IMAP and SMTP server details provided by your mail provider.',
+  '例如：工作邮箱': 'For example: work mailbox',
+  '邮箱地址': 'Email address',
+  '登录用户名（默认同邮箱地址）': 'Sign-in username (same as the email address by default)',
+  '留空则使用邮箱地址': 'Leave blank to use the email address',
+  'IMAP 密码或授权码': 'IMAP password or app password',
+  '收信服务器（IMAP）': 'Incoming server (IMAP)',
+  '发信服务器（SMTP）': 'Outgoing server (SMTP)',
+  '服务器地址': 'Server address',
+  '端口': 'Port',
+  '加密方式': 'Encryption',
+  '不加密': 'No encryption',
+  '同时配置发信服务器（SMTP）': 'Also configure an outgoing server (SMTP)',
+  'SMTP 用户名（默认同 IMAP）': 'SMTP username (same as IMAP by default)',
+  '留空则使用同一用户名': 'Leave blank to use the same username',
+  'SMTP 密码（默认同 IMAP）': 'SMTP password (same as IMAP by default)',
+  '留空则使用同一密码': 'Leave blank to use the same password',
+  '连接前会先登录 IMAP 与 SMTP 验证；凭据只会加密保存在 Worker 中。':
+    'IMAP and SMTP sign-in are verified before connecting. Credentials are stored only as encrypted data in the Worker.',
+  '正在验证连接…': 'Verifying the connection…',
+  '正在读取自定义邮箱账号…': 'Loading custom mail accounts…',
+  '自定义邮箱功能尚未启用': 'Custom mail is not enabled',
+  '在 Worker Variables & Secrets 中配置至少 32 字节的 MAIL_CREDENTIALS_KEY 或 CUSTOM_MAIL_CREDENTIALS_KEY，然后重新部署。':
+    'Add a MAIL_CREDENTIALS_KEY or CUSTOM_MAIL_CREDENTIALS_KEY secret of at least 32 bytes in Worker Variables & Secrets, then deploy again.',
+  '自定义邮箱已连接': 'Custom mailbox connected',
+  '自定义邮箱已断开': 'Custom mailbox disconnected',
+  '选择自定义邮箱账号': 'Select a custom mailbox account',
+  '管理自定义邮箱账号': 'Manage custom mailbox account',
+  '自定义邮箱账号管理': 'Custom mailbox account settings',
+  '验证连接、更新密码或断开当前邮箱。':
+    'Verify the connection, update the password, or disconnect this mailbox.',
+  '未配置，无法发信': 'Not configured; sending is unavailable',
+  '保存名称': 'Save name',
+  '新的 IMAP 密码或授权码': 'New IMAP password or app password',
+  '新的 SMTP 密码': 'New SMTP password',
+  '留空表示不更新': 'Leave blank to keep the current one',
+  '验证并更新密码': 'Verify and update password',
+  '新密码验证成功后才会替换已保存的密文。':
+    'The stored secret is replaced only after the new password passes verification.',
+  '密码已验证并更新': 'Password verified and updated',
+  '断开自定义邮箱？': 'Disconnect this custom mailbox?',
+  '账号 {email} 将从 OmniMail 中移除。': 'The account {email} will be removed from OmniMail.',
+  '邮箱本身和服务器上的邮件不会受到影响。':
+    'The mailbox itself and the messages on the server are not affected.',
+  '新建自定义邮箱邮件': 'Compose custom mail message',
+  '回复自定义邮箱邮件': 'Reply to custom mail message',
+  '自定义邮箱 SMTP': 'Custom mail SMTP',
+  '邮件将通过这个账号的 SMTP 服务器发出。':
+    'The message is sent through this account\'s SMTP server.',
+  '这个账号尚未配置 SMTP 发信服务器。':
+    'This account has no outgoing SMTP server configured yet.',
+  '正在从自定义邮箱服务器获取邮件…': 'Loading the message from the custom mail server…',
+  '选择一封自定义邮箱邮件': 'Select a custom mail message',
+  '自定义邮箱邮件': 'Custom mail message',
+  '自定义邮箱邮件列表': 'Custom mail message list',
+  '自定义邮箱已发送邮件列表': 'Custom mail sent message list',
+  '暂无自定义邮箱邮件': 'No custom mail messages',
+  '通过自定义邮箱写信后，排队和投递状态会显示在这里。':
+    'Queued and delivery states appear here after you send through the custom mailbox.',
+}

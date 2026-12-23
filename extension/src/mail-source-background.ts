@@ -4,6 +4,8 @@ import type {
   GmailMessageDetail,
   GmailMessageSummary,
   ICloudAccount,
+  CustomMailAccount,
+  CustomMailMessage,
   LinuxDoMailAccount,
   LinuxDoMailMessage,
   MicrosoftAccount,
@@ -68,6 +70,12 @@ export const INDEXED_SOURCE_SCOPES = [
   'linuxdo-mail:messages:send',
 ] as const
 
+// 自定义邮箱是较新的来源：旧扩展授权里没有这两个 scope，
+// 因此它们不参与「已授权」判定，否则升级扩展会让既有授权整体失效。
+export const CUSTOM_MAIL_SOURCE_SCOPES = [
+  'custom-mail:accounts:read', 'custom-mail:messages:read',
+] as const
+
 export const LINUX_DO_SOURCE_SCOPES = [
   'linuxdo-mail:account:read', 'linuxdo-mail:messages:read',
 ] as const
@@ -79,6 +87,7 @@ const SOURCE_READ_SCOPES: Record<IndexedMailSourceId, readonly string[]> = {
   naver: ['naver-mail:accounts:read', 'naver-mail:messages:read'],
   yandex: ['yandex-mail:accounts:read', 'yandex-mail:messages:read'],
   linuxdo: ['linuxdo-mail:account:read', 'linuxdo-mail:messages:read'],
+  custom: ['custom-mail:accounts:read', 'custom-mail:messages:read'],
 }
 
 const SOURCE_SCOPES: Record<IndexedMailSourceId, readonly string[]> = {
@@ -94,6 +103,7 @@ const SOURCE_SCOPES: Record<IndexedMailSourceId, readonly string[]> = {
   naver: [...SOURCE_READ_SCOPES.naver, 'naver-mail:attachments:read', 'naver-mail:sync'],
   yandex: [...SOURCE_READ_SCOPES.yandex, 'yandex-mail:attachments:read', 'yandex-mail:sync'],
   linuxdo: [...SOURCE_READ_SCOPES.linuxdo, 'linuxdo-mail:messages:send'],
+  custom: [...CUSTOM_MAIL_SOURCE_SCOPES],
 }
 
 export function hasIndexedSourceScopes(scopes: string[] | undefined): boolean {
@@ -115,14 +125,17 @@ function hasSourceReadScopes(
 }
 
 function sourceCapabilities(scopes: string[] | undefined, source: IndexedMailSourceId) {
-  const prefix = source === 'qq' ? 'qq-mail' : source === 'linuxdo' ? 'linuxdo-mail' : source
+  const prefix = source === 'qq' ? 'qq-mail'
+    : source === 'linuxdo' ? 'linuxdo-mail'
+    : source === 'custom' ? 'custom-mail' : source
+  const localImap = source === 'linuxdo' || source === 'custom'
   return {
-    attachments: source !== 'linuxdo' && Boolean(scopes?.includes(`${prefix}:attachments:read`)),
+    attachments: !localImap && Boolean(scopes?.includes(`${prefix}:attachments:read`)),
     folders: source === 'microsoft' && Boolean(scopes?.includes('microsoft:folders:read')),
     reply: source === 'qq' && Boolean(scopes?.includes('qq-mail:messages:send')),
     send: ['qq', 'linuxdo'].includes(source)
       && Boolean(scopes?.includes(`${prefix}:messages:send`)),
-    sync: source !== 'linuxdo' && Boolean(scopes?.includes(`${prefix}:sync`)),
+    sync: !localImap && Boolean(scopes?.includes(`${prefix}:sync`)),
   }
 }
 
@@ -134,6 +147,7 @@ function sourceEnabled(config: AppConfig, source: IndexedMailSourceId): boolean 
     case 'naver': return config.naverMailEnabled && config.naverMailWorkspaceEnabled
     case 'yandex': return config.yandexMailEnabled && config.yandexMailWorkspaceEnabled
     case 'linuxdo': return config.linuxDoMailWorkspaceEnabled
+    case 'custom': return config.customMailEnabled && config.customMailWorkspaceEnabled
   }
 }
 
@@ -156,6 +170,23 @@ function iCloudAccounts(accounts: ICloudAccount[]): MailSourceDescriptor {
 type AccountResult = { accounts: Array<
   GmailAccount | MicrosoftAccount | QqMailAccount | NaverMailAccount | YandexMailAccount
 > }
+
+async function hasConnectedCustomMailAccount(
+  request: AuthenticatedRequest,
+  config: AppConfig,
+): Promise<boolean> {
+  try {
+    const result = await request('/api/custom-mail/accounts') as {
+      enabled?: boolean
+      accounts?: Array<{ id: string }>
+    }
+    return Boolean(result.enabled && result.accounts?.length)
+  } catch {
+    // 旧授权没有该 scope 时服务端会拒绝请求：视作「没连接自定义邮箱」，
+    // 反正也读不到，不必为此打扰用户。
+    return false
+  }
+}
 
 export async function discoverMailSources(
   request: AuthenticatedRequest,
@@ -216,6 +247,19 @@ export async function discoverMailSources(
             capabilities: sourceCapabilities(scopes, id),
           }
         }
+        if (id === 'custom') {
+          const result = await request(adapter.accountsPath) as {
+            enabled: boolean
+            accounts: Array<{ id: string; name: string; email: string; status: string }>
+          }
+          if (!result.enabled || !result.accounts.length) return null
+          return {
+            id,
+            label: adapter.label,
+            accounts: normalizeIndexedAccounts(id, result.accounts),
+            capabilities: sourceCapabilities(scopes, id),
+          }
+        }
         const result = await request(adapter.accountsPath) as AccountResult
         return result.accounts.length ? {
           id,
@@ -233,8 +277,15 @@ export async function discoverMailSources(
       if (result.value) sources.push(result.value)
     } else unavailable.push(tasks[index].id)
   })
-  const upgradeRequired = !omniSend || INDEXED_SOURCE_IDS.some((id) => (
-    sourceEnabled(config, id) && !hasSourceScopes(scopes, id)
+  // custom 只有在「服务端已开启 + 用户确实连了自定义邮箱 + 当前授权缺 scope」时
+  // 才提示重新授权，避免把没启用该功能的用户也拖进升级提示。
+  const customNeedsUpgrade = sourceEnabled(config, 'custom')
+    && !hasSourceScopes(scopes, 'custom')
+    && (unavailable.includes('custom')
+      || sources.some(({ id }) => id === 'custom')
+      || await hasConnectedCustomMailAccount(request, config))
+  const upgradeRequired = !omniSend || customNeedsUpgrade || INDEXED_SOURCE_IDS.some((id) => (
+    id !== 'custom' && sourceEnabled(config, id) && !hasSourceScopes(scopes, id)
   ))
   return { sources, unavailable, upgradeRequired }
 }
@@ -281,6 +332,40 @@ function normalizeLinuxDoDetail(
   }
 }
 
+function normalizeCustomMailMessage(
+  message: CustomMailMessage,
+  account: CustomMailAccount,
+): IndexedMessageSummary {
+  return normalizeIndexedMessage({
+    id: message.id,
+    account: { id: account.id, name: account.name, email: account.email },
+    senderName: message.from,
+    senderAddress: message.from,
+    recipients: [message.to],
+    subject: message.subject,
+    preview: message.preview,
+    date: message.date,
+    isRead: Boolean(message.isRead),
+    hasAttachments: false,
+  })
+}
+
+function normalizeCustomMailDetail(
+  message: CustomMailMessage,
+  account: CustomMailAccount,
+): IndexedMessageDetail {
+  return {
+    ...normalizeCustomMailMessage(message, account),
+    from: message.from,
+    to: message.to,
+    cc: '',
+    body: message.body,
+    html: message.html,
+    attachmentCount: 0,
+    attachments: [],
+  }
+}
+
 export async function listIndexedSourceMessages(
   request: AuthenticatedRequest,
   input: {
@@ -293,6 +378,21 @@ export async function listIndexedSourceMessages(
 ): Promise<{ messages: IndexedMessageSummary[]; page: MessageListResult['page'] }> {
   const adapter = getIndexedSourceAdapter(input.source)
   if (!adapter) throw new Error('不支持的邮箱来源。')
+  if (input.source === 'custom') {
+    const [accountResult, mailResult] = await Promise.all([
+      request(adapter.accountsPath) as Promise<{ accounts: CustomMailAccount[] }>,
+      input.accountId
+        ? request(adapter.messagesPath(input)) as Promise<{ messages: CustomMailMessage[] }>
+        : Promise.resolve({ messages: [] as CustomMailMessage[] }),
+    ])
+    const account = accountResult.accounts.find(({ id }) => id === input.accountId)
+    return {
+      messages: account
+        ? mailResult.messages.map((message) => normalizeCustomMailMessage(message, account))
+        : [],
+      page: { hasMore: false, nextCursor: null, limit: 20 },
+    }
+  }
   if (input.source === 'linuxdo') {
     const [mailResult, accountResult] = await Promise.all([
       request(adapter.messagesPath(input)) as Promise<{ messages: LinuxDoMailMessage[] }>,
@@ -321,6 +421,17 @@ export async function getIndexedSourceMessage(
 ): Promise<{ message: IndexedMessageDetail }> {
   const adapter = getIndexedSourceAdapter(input.source)
   if (!adapter) throw new Error('不支持的邮箱来源。')
+  if (input.source === 'custom') {
+    const [mailResult, accountResult] = await Promise.all([
+      request(adapter.messagePath(input.accountId, input.id, input.folder)) as Promise<{
+        message: CustomMailMessage
+      }>,
+      request(adapter.accountsPath) as Promise<{ accounts: CustomMailAccount[] }>,
+    ])
+    const account = accountResult.accounts.find(({ id }) => id === input.accountId)
+    if (!account) throw new Error('自定义邮箱账号已经断开。')
+    return { message: normalizeCustomMailDetail(mailResult.message, account) }
+  }
   if (input.source === 'linuxdo') {
     const [mailResult, accountResult] = await Promise.all([
       request(adapter.messagePath(input.accountId, input.id, input.folder)) as Promise<{
